@@ -135,7 +135,8 @@ describe('cliente HTTP same-origin para permisos de cliente', () => {
       method: 'PUT',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { 'x-csrf-token': CSRF },
+      headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
+      body: JSON.stringify({}),
     });
     expect(fetchMock.mock.calls[3]?.[1]).toMatchObject({
       method: 'DELETE',

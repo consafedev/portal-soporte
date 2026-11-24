@@ -92,6 +92,7 @@ export function concederAccesoCliente(clientId: string, userId: string): Promise
   return enviarMutacionAcceso(
     `/api/v1/admin/clients/${encodeURIComponent(clientId)}/access/users/${encodeURIComponent(userId)}`,
     'PUT',
+    {},
   );
 }
 
@@ -139,14 +140,14 @@ export function establecerCapacidadCliente(
  *
  * @param ruta - Ruta relativa de acceso administrativo same-origin.
  * @param metodo - Método permitido para la mutación solicitada.
- * @param cuerpo - Estado de capacidad opcional; las asignaciones no reciben cuerpo.
+ * @param cuerpo - Cuerpo JSON opcional; la concesión envía un objeto vacío para el proxy.
  * @returns Promesa que se completa únicamente ante la respuesta HTTP 204.
  * @throws ErrorApiClientes si falla red, CSRF, autorización o estado de respuesta.
  */
 async function enviarMutacionAcceso(
   ruta: string,
   metodo: MetodoMutacionAcceso,
-  cuerpo?: { readonly enabled: boolean },
+  cuerpo?: { readonly enabled?: boolean },
 ): Promise<void> {
   const tokenCsrf = await obtenerTokenCsrf();
   const encabezados: Record<string, string> = { 'x-csrf-token': tokenCsrf };
