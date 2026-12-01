@@ -452,28 +452,20 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   await tarjeta.getByLabel('Ruta de conexión').selectOption('MYSQL_SSH');
   await expect(tarjeta.getByLabel('SSH Hostname')).toBeVisible();
   await expect(tarjeta.getByLabel('SSH Port')).toBeVisible();
-  await expect(tarjeta.getByLabel('Huella SHA-256 del servidor SSH')).toHaveAttribute(
-    'required',
-    '',
-  );
-  await expect(tarjeta.getByLabel('Huella SHA-256 del servidor SSH')).toHaveAttribute(
-    'pattern',
-    '^SHA256:[A-Za-z0-9+/]{43}$',
-  );
+  await expect(tarjeta.getByLabel('Huella SHA-256 del servidor SSH')).toHaveCount(0);
+  await expect(tarjeta.getByRole('note')).toContainText('acepta automáticamente');
   await expect(tarjeta.getByLabel('Método de autenticación SSH')).toBeVisible();
   await expect(
     tarjeta.getByLabel('Llave privada SSH (archivo PEM/OpenSSH o PPK v2 RSA)'),
   ).toHaveAttribute('type', 'file');
-  const campoHuellaSsh = tarjeta.getByLabel('Huella SHA-256 del servidor SSH');
   await tarjeta.getByLabel('SSH Port').press('Tab');
-  await expect(campoHuellaSsh).toBeFocused();
+  await expect(tarjeta.getByLabel('Base MySQL')).toBeFocused();
 
   const secretoSshSintetico = 'contraseña-ssh-visual-sintetica';
-  const fingerprintSshVisual = `SHA256:${'A'.repeat(43)}`;
   await formularioAlta.getByLabel('Nombre del perfil').fill('SSH con contraseña sintética');
   await formularioAlta.getByLabel('SSH Hostname').fill('ssh.visual.test');
   await formularioAlta.getByLabel('SSH Port').fill('22');
-  await formularioAlta.getByLabel('Huella SHA-256 del servidor SSH').fill(fingerprintSshVisual);
+  await expect(formularioAlta.getByLabel('Huella SHA-256 del servidor SSH')).toHaveCount(0);
   await formularioAlta.getByLabel('MySQL Hostname').fill('db.visual.test');
   await formularioAlta.getByLabel('MySQL Port').fill('3306');
   await formularioAlta.getByLabel('Base MySQL').fill('base_visual');
@@ -524,16 +516,12 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   expect(perfilSshPasswordCapturado?.gatewaySsh).toEqual({
     hostname: 'ssh.visual.test',
     port: 22,
-    fingerprint: fingerprintSshVisual,
   });
   await expect(formularioAlta.getByLabel('Método de autenticación SSH')).toHaveValue('PRIVATE_KEY');
 
   const articuloSshPassword = tarjeta.getByRole('article', { name: nombrePerfilSshPassword });
   await articuloSshPassword.getByText('Editar perfil y sustituir credenciales').click();
-  const fingerprintSshActualizada = `SHA256:${'B'.repeat(43)}`;
-  await articuloSshPassword
-    .getByLabel('Huella SHA-256 del servidor SSH')
-    .fill(fingerprintSshActualizada);
+  await expect(articuloSshPassword.getByLabel('Huella SHA-256 del servidor SSH')).toHaveCount(0);
   await articuloSshPassword.getByRole('button', { name: 'Guardar configuración' }).click();
   await expect
     .poll(() =>
@@ -550,7 +538,6 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   expect(perfilSshEditado?.gatewaySsh).toEqual({
     hostname: 'ssh.visual.test',
     port: 22,
-    fingerprint: fingerprintSshActualizada,
   });
   expect(perfilSshEditado?.incluyeIdsInternos).toBe(false);
 
@@ -559,7 +546,7 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   await formularioAlta.getByLabel('Nombre del perfil').fill('SSH con llave sintética');
   await formularioAlta.getByLabel('SSH Hostname').fill('ssh.visual.test');
   await formularioAlta.getByLabel('SSH Port').fill('22');
-  await formularioAlta.getByLabel('Huella SHA-256 del servidor SSH').fill(fingerprintSshVisual);
+  await expect(formularioAlta.getByLabel('Huella SHA-256 del servidor SSH')).toHaveCount(0);
   await formularioAlta.getByLabel('MySQL Hostname').fill('db.visual.test');
   await formularioAlta.getByLabel('MySQL Port').fill('3306');
   await formularioAlta.getByLabel('Base MySQL').fill('base_visual');
