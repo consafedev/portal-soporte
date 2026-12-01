@@ -3508,3 +3508,9 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Riesgos/decisiones: el commit local completo autorizado quedó publicado por fast-forward en main; el estado CI está fallido, no aprobado. Sin cambios en datos ni infraestructura productiva.
 - UI/UX: no aplica.
 - Estado: EN_CURSO.
+### [2026-12-01T17:14:57-06:00] PS-020 - Codex - SEGUIMIENTO DE CI
+- Publicación: main apunta a 8d264da51db7bcc01dd70b66238f196fc89734f2; la última verificación previa a esta actualización mostró igualdad entre main local y remoto y árbol limpio.
+- El run 46767248548 (commit de documentación 8d264da) se inició por el push. Al corte: Conectores MySQL y SSH con fixture sintético terminó ailure; Calidad y seguridad básica seguía in_progress en instalación de Chromium de Playwright. Esto confirma que el trabajo no tiene CI verde todavía.
+- La causa del fixture no se pudo extraer: GitHub API responde 403 al descargar logs por requerir permisos de administrador. No se hicieron correcciones especulativas.
+- Próximo paso: revisar el run y sus logs con permisos administrativos; resolver el fallo de fixture y esperar el resultado del job de calidad antes de cambiar PS-020 a EN_REVISION o HECHO.
+- Estado: EN_CURSO.
