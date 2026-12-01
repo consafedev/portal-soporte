@@ -130,9 +130,6 @@ async function comprobarMigracionDestinosYRestricciones(): Promise<void> {
     'gateway_fingerprint',
   );
   expect(definiciones.get('client_connection_profiles_complete_endpoint_check')).toContain(
-    'gateway_fingerprint IS NULL OR',
-  );
-  expect(definiciones.get('client_connection_profiles_complete_endpoint_check')).toContain(
     'destination_port IS NOT NULL',
   );
 

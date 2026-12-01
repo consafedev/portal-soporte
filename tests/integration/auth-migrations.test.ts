@@ -279,7 +279,14 @@ async function pruebaMigracionRepetible(): Promise<void> {
     SELECT count(*)::int AS cantidad FROM portal.auth_invariants
   `;
 
-  expect(versiones[0]?.cantidad).toBe(11);
+  const diario = JSON.parse(
+    await readFile(new URL('../../apps/api/drizzle/meta/_journal.json', import.meta.url), 'utf8'),
+  ) as { readonly entries?: readonly unknown[] };
+  if (!Array.isArray(diario.entries)) {
+    throw new Error('El journal de Drizzle no contiene entradas de migración.');
+  }
+
+  expect(versiones[0]?.cantidad).toBe(diario.entries.length);
   expect(invariantes[0]?.cantidad).toBe(1);
 }
 

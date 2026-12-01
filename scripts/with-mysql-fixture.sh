@@ -220,13 +220,14 @@ iniciar_contenedores_aislados() {
   # El proceso mysql debe atravesar el bind mount; el padre temporal permanece privado en modo 0700.
   chmod 0755 "${directorio_tls}"
   docker network create "${red}" >/dev/null
+  # Permite el modo MySQL sin TLS interno que AP-023 usa dentro del túnel SSH.
+  # Las pruebas TCP continúan conectándose con TLS y verificación de CA.
   if ! docker run --detach --name "${contenedor_mysql}" --network "${red}" \
     --network-alias mysql.fixture.invalid --publish 127.0.0.1::3306 \
     --mount "type=bind,source=${directorio_tls},target=/run/mysql-tls,readonly" \
     --env MYSQL_DATABASE=portal_fixture \
     --env "MYSQL_ROOT_PASSWORD=${password_root}" \
     mysql:8.4 \
-    --require_secure_transport=ON \
     --ssl-ca=/run/mysql-tls/ca.pem \
     --ssl-cert=/run/mysql-tls/server-cert.pem \
     --ssl-key=/run/mysql-tls/server-key.pem >/dev/null \

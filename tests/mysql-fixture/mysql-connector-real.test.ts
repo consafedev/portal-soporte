@@ -458,13 +458,25 @@ async function probarOperacionesComplementosReales(): Promise<void> {
   );
   try {
     await expect(sesion.buscarEstados(['550E8400-E29B-41D4-A716-446655440006'])).resolves.toEqual([
-      { uuid: '550E8400-E29B-41D4-A716-446655440006', estatus: 'CONTABILIZADO' },
+      {
+        uuid: '550E8400-E29B-41D4-A716-446655440006',
+        estatus: 'CONTABILIZADO',
+        nodocumentopago: null,
+        metododepago: 'PUE',
+        formadepago: '03',
+      },
     ]);
     await expect(sesion.marcarPagada('550E8400-E29B-41D4-A716-446655440006')).resolves.toBe(
       'ESTADO_ACTUALIZADO_VERIFICADO',
     );
     await expect(sesion.buscarEstados(['550E8400-E29B-41D4-A716-446655440006'])).resolves.toEqual([
-      { uuid: '550E8400-E29B-41D4-A716-446655440006', estatus: 'PAGADA' },
+      {
+        uuid: '550E8400-E29B-41D4-A716-446655440006',
+        estatus: 'PAGADA',
+        nodocumentopago: null,
+        metododepago: 'PUE',
+        formadepago: '03',
+      },
     ]);
 
     const fila: FilaFacturaComplementos = {
