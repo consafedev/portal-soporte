@@ -517,7 +517,13 @@ async function probarOperacionesComplementosReales(): Promise<void> {
     await expect(sesion.buscarEstados([fila.uuid])).resolves.toEqual([]);
     await expect(sesion.insertarFactura(fila)).resolves.toBe('INSERTADA_VERIFICADA');
     await expect(sesion.buscarEstados([fila.uuid])).resolves.toEqual([
-      { uuid: fila.uuid, estatus: 'PAGADA' },
+      {
+        uuid: fila.uuid,
+        estatus: 'PAGADA',
+        nodocumentopago: 'PAY-7',
+        metododepago: '',
+        formadepago: '',
+      },
     ]);
     await expect(sesion.insertarFactura(fila)).resolves.toBe('YA_EXISTE');
   } finally {
