@@ -115,7 +115,7 @@ async function probarAccesoSoporteYCambioPropio({ page }: { page: Page }): Promi
   await page.route('**/api/v1/auth/password', cambiarContrasena);
   await page.goto('/login');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Cambiar a tema oscuro' })).toBeFocused();
+  await expect(page.getByRole('switch', { name: 'Tema oscuro' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Nombre de usuario')).toBeFocused();
   await page.getByLabel('Nombre de usuario').fill(usuarioSoporte.username);
@@ -241,19 +241,19 @@ async function probarDashboardAccesibleYResponsivo({ page }: { page: Page }): Pr
   });
 
   const duracionTransicionTema = await page
-    .locator('.boton-cambiar-tema svg')
+    .locator('.boton-cambiar-tema')
     .first()
     .evaluate((icono) => getComputedStyle(icono).transitionDuration);
   expect(Number.parseFloat(duracionTransicionTema)).toBeGreaterThan(0);
 
-  const botonTemaOscuro = page.getByRole('button', { name: 'Cambiar a tema oscuro' });
-  await expect(botonTemaOscuro).toHaveAttribute('aria-pressed', 'false');
+  const botonTemaOscuro = page.getByRole('switch', { name: 'Tema oscuro' });
+  await expect(botonTemaOscuro).toHaveAttribute('aria-checked', 'false');
   const respuestaTemaGuardado = page.waitForResponse(esRespuestaActualizacionTema);
   await botonTemaOscuro.click();
   await respuestaTemaGuardado;
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'Cambiar a tema claro' })).toHaveAttribute(
-    'aria-pressed',
+  await expect(page.getByRole('switch', { name: 'Tema oscuro' })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
   expect(temaGuardado).toBe('dark');
@@ -266,7 +266,7 @@ async function probarDashboardAccesibleYResponsivo({ page }: { page: Page }): Pr
     fondoOscuro:
       getComputedStyle(document.documentElement).getPropertyValue('--fondo').trim() === '#0f141c',
     movimientoReducido: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    transicionTema: getComputedStyle(document.querySelector('.boton-cambiar-tema svg') as Element)
+    transicionTema: getComputedStyle(document.querySelector('.boton-cambiar-tema') as Element)
       .transitionDuration,
   }));
 
@@ -274,7 +274,7 @@ async function probarDashboardAccesibleYResponsivo({ page }: { page: Page }): Pr
   expect(estadoVisual.fondoOscuro).toBe(true);
   expect(estadoVisual.movimientoReducido).toBe(true);
   expect(Number.parseFloat(estadoVisual.transicionTema)).toBeLessThan(0.001);
-  await page.getByRole('button', { name: 'Cambiar a tema claro' }).focus();
+  await page.getByRole('switch', { name: 'Tema oscuro' }).focus();
   await page.keyboard.press('Space');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.screenshot({
@@ -584,10 +584,10 @@ async function probarPreferenciasPersonales({ page }: { page: Page }): Promise<v
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'Cambiar a tema claro' }).click();
+  await page.getByRole('switch', { name: 'Tema oscuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await page.evaluate(() => localStorage.getItem('portal-soporte-theme'))).toBe('light');
-  await page.getByRole('button', { name: 'Cambiar a tema oscuro' }).click();
+  await page.getByRole('switch', { name: 'Tema oscuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect(await page.evaluate(() => localStorage.getItem('portal-soporte-theme'))).toBe('dark');
 }

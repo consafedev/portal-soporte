@@ -148,7 +148,7 @@ test('ADMIN selecciona sociedad por teclado en escritorio/móvil y ambos temas',
   await page.goto('/modules/rf-1');
   await expect(page.getByRole('heading', { name: 'Insertar Facturas en BD' })).toBeVisible();
   await expect(page.getByLabel('Cliente')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cambiar a tema oscuro' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Tema oscuro' })).toBeVisible();
   const cliente = page.getByLabel('Cliente');
   await cliente.focus();
   await cliente.press('ArrowDown');
@@ -196,7 +196,7 @@ test('ADMIN selecciona sociedad por teclado en escritorio/móvil y ambos temas',
     true,
   );
 
-  await page.getByRole('button', { name: 'Cambiar a tema oscuro' }).click();
+  await page.getByRole('switch', { name: 'Tema oscuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -241,7 +241,7 @@ test('ADMIN selecciona sociedad por teclado en escritorio/móvil y ambos temas',
   await page.keyboard.press('Home');
   expect(await regionTablaResultados.evaluate((region) => region.scrollLeft)).toBe(0);
   await expect(analizar).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Cambiar a tema claro' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Tema oscuro' })).toBeVisible();
 
   await validarSeleccion.focus();
   await page.keyboard.press('Enter');

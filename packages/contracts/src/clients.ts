@@ -207,23 +207,19 @@ export const endpointConexionAdminSchema = Type.Object(
 /** Hostname y puerto normalizados que un ADMIN puede guardar en un perfil. */
 export type EndpointConexionAdmin = Static<typeof endpointConexionAdminSchema>;
 
-/** Gateway SSH con fingerprint SHA-256 explícita para validar la identidad del servidor. */
+/** Gateway SSH para el túnel; la aplicación de escritorio acepta la host key automáticamente. */
 export const gatewaySshConexionAdminSchema = Type.Object(
   {
     hostname: hostnameConexionAdminSchema,
     port: Type.Integer({ minimum: 1, maximum: 65_535 }),
-    fingerprint: Type.String({
-      pattern: '^SHA256:[A-Za-z0-9+/]{43}$',
-      description: 'Fingerprint OpenSSH SHA-256, sin relleno base64.',
-    }),
   },
   {
     additionalProperties: false,
-    description: 'Endpoint SSH del perfil con fingerprint verificada de forma explícita.',
+    description: 'Endpoint SSH del perfil; la identidad no se verifica, según AP-023.',
   },
 );
 
-/** Tipo del endpoint SSH y su huella de identidad aprobada en el perfil. */
+/** Tipo del endpoint SSH sin fingerprint. */
 export type GatewaySshConexionAdmin = Static<typeof gatewaySshConexionAdminSchema>;
 
 /** Credenciales MySQL protegidas en el servidor; jamás son parte de una respuesta. */
@@ -409,8 +405,14 @@ export const listaPerfilesConexionAccesiblesSchema = Type.Array(perfilConexionAc
 
 /** Identificadores funcionales permitidos para acceso por cliente. */
 export const capacidadClienteSchema = Type.Union(
-  [Type.Literal('rf-1:read'), Type.Literal('rf-1:execute')],
-  { description: 'Capacidad allowlisted; execute permanece deshabilitada en esta entrega.' },
+  [
+    Type.Literal('rf-1:read'),
+    Type.Literal('rf-1:execute'),
+    Type.Literal('complementos:read'),
+    Type.Literal('complementos:insert-missing'),
+    Type.Literal('complementos:mark-paid'),
+  ],
+  { description: 'Capacidad funcional explícita allowlisted por cliente.' },
 );
 
 /** Tipo de capacidad de cliente compartido entre API y aplicaciones. */
@@ -465,14 +467,23 @@ export const estadoCapacidadClienteAdminSchema = Type.Union(
       },
       { additionalProperties: false },
     ),
-    Type.Object(
-      {
-        clientId: Type.String({ pattern: PATRON_UUID_CLIENTE }),
-        capabilityId: Type.Literal('rf-1:execute'),
-        enabled: Type.Boolean(),
-        changedAt: Type.Union([Type.String({ pattern: PATRON_FECHA_CLIENTE }), Type.Null()]),
-      },
-      { additionalProperties: false },
+    ...(
+      [
+        'rf-1:execute',
+        'complementos:read',
+        'complementos:insert-missing',
+        'complementos:mark-paid',
+      ] as const
+    ).map((capabilityId) =>
+      Type.Object(
+        {
+          clientId: Type.String({ pattern: PATRON_UUID_CLIENTE }),
+          capabilityId: Type.Literal(capabilityId),
+          enabled: Type.Boolean(),
+          changedAt: Type.Union([Type.String({ pattern: PATRON_FECHA_CLIENTE }), Type.Null()]),
+        },
+        { additionalProperties: false },
+      ),
     ),
   ],
   { description: 'Capacidad persistida; ejecución requiere además el gate global del servidor.' },

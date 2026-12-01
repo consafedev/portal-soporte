@@ -357,53 +357,168 @@ button:disabled {
 }
 
 .boton-cambiar-tema {
-  display: inline-grid;
-  width: 3.65rem;
-  height: 2.75rem;
-  align-items: center;
-  justify-items: center;
-  padding: 0.45rem;
+  position: relative;
+  display: inline-block;
+  width: 4.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--borde-control);
   border-radius: 999px;
   color: var(--texto);
-  background: var(--superficie);
+  background-color: rgb(4 52 73);
   box-shadow: 0 0.25rem 0.85rem rgb(23 34 53 / 12%);
   cursor: pointer;
-  grid-template-columns: 1fr 1fr;
   transition:
-    background-color 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    color 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 700ms ease-in-out,
+    border-color 220ms ease,
     transform 100ms ease-out;
+}
+
+.boton-cambiar-tema::before,
+.boton-cambiar-tema::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+}
+
+.boton-cambiar-tema::after {
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background-color: #fff;
+  box-shadow: inset 0.3rem -0.3rem 0.25rem rgb(53 53 53 / 30%);
+  animation: portal-tema-off 700ms forwards cubic-bezier(0.8, 0.5, 0.2, 1.4);
+}
+
+.boton-cambiar-tema::before {
+  top: 0.56rem;
+  left: 2.9rem;
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 50%;
+  background-color: #f5daaa;
+  box-shadow:
+    0 0 0.45rem #f5deb4,
+    0 0 0.8rem #f5deb4,
+    inset 0 0 0.12rem #efd3a3;
+  filter: blur(0.04rem);
+  animation: portal-tema-luna 700ms forwards ease;
+}
+
+.boton-cambiar-tema[data-theme='dark'] {
+  border-color: rgb(0 195 255 / 70%);
+  background-color: rgb(0 132 185);
+}
+
+.boton-cambiar-tema[data-theme='dark']::after {
+  box-shadow: inset -0.3rem -0.3rem 0.25rem rgb(53 53 53 / 30%);
+  animation-name: portal-tema-on;
+}
+
+.boton-cambiar-tema[data-theme='dark']::before {
+  top: 0.4rem;
+  left: 0.5rem;
+  background-color: transparent;
+  box-shadow: 0.25rem -0.05rem 0 #fff;
+  filter: none;
+  animation-name: portal-tema-sol;
 }
 
 .boton-cambiar-tema:hover:not(:disabled) {
   border-color: var(--acento);
-  background: var(--superficie-secundaria);
 }
 
 .boton-cambiar-tema:active:not(:disabled) {
   transform: scale(0.96);
 }
 
-.icono-tema {
-  width: 1.15rem;
-  height: 1.15rem;
-  opacity: 0.46;
-  transform: rotate(-28deg) scale(0.82);
-  transition:
-    opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+.boton-cambiar-tema:focus-visible {
+  outline: 3px solid var(--acento);
+  outline-offset: 3px;
 }
 
-.boton-cambiar-tema[data-theme='light'] .icono-tema-sol,
-.boton-cambiar-tema[data-theme='dark'] .icono-tema-luna {
-  opacity: 1;
-  transform: rotate(0) scale(1);
+@keyframes portal-tema-off {
+  0% {
+    transform: translateX(2rem);
+    width: 2rem;
+  }
+  50% {
+    width: 2.35rem;
+    border-radius: 1rem;
+  }
+  100% {
+    transform: translateX(0);
+    width: 2rem;
+  }
 }
 
-.boton-cambiar-tema[data-theme='dark'] .icono-tema-sol {
-  transform: rotate(28deg) scale(0.82);
+@keyframes portal-tema-on {
+  0% {
+    transform: translateX(0);
+    width: 2rem;
+  }
+  50% {
+    width: 2.35rem;
+    border-radius: 1rem;
+  }
+  100% {
+    transform: translateX(2rem);
+    width: 2rem;
+  }
+}
+
+@keyframes portal-tema-sol {
+  0% {
+    transform: rotate(170deg);
+    background-color: transparent;
+  }
+  50% {
+    background-color: transparent;
+  }
+  90% {
+    background-color: #f5daaa;
+    box-shadow: 0 0 0.7rem #f5deb4;
+    filter: blur(0.04rem);
+  }
+  100% {
+    transform: rotate(0);
+    background-color: #f5daaa;
+    box-shadow: 0 0 0.7rem #f5deb4;
+  }
+}
+
+@keyframes portal-tema-luna {
+  0% {
+    transform: rotate(0);
+    filter: blur(0.04rem);
+  }
+  50% {
+    filter: blur(0.04rem);
+  }
+  90% {
+    background-color: transparent;
+    box-shadow: 0.25rem -0.05rem 0 #fff;
+    filter: none;
+  }
+  100% {
+    transform: rotate(170deg);
+    background-color: transparent;
+    box-shadow: 0.25rem -0.05rem 0 #fff;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boton-cambiar-tema,
+  .boton-cambiar-tema::before,
+  .boton-cambiar-tema::after {
+    animation-duration: 1ms;
+    transition-duration: 1ms;
+  }
 }
 
 .texto-solo-lector {

@@ -1,0 +1,2 @@
+ALTER TABLE "portal"."client_capabilities" DROP CONSTRAINT "client_capabilities_id_check";--> statement-breakpoint
+ALTER TABLE "portal"."client_capabilities" ADD CONSTRAINT "client_capabilities_id_check" CHECK ("portal"."client_capabilities"."capability_id" IN ('rf-1:read', 'rf-1:execute', 'complementos:read', 'complementos:insert-missing', 'complementos:mark-paid'));

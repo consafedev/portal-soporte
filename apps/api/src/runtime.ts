@@ -28,6 +28,7 @@ import { ServicioAccesoCliente } from './clients/client-access-service.js';
 import { PostgresClientAccessRepository } from './clients/postgres-client-access-repository.js';
 import { ServicioVistaPreviaRf1 } from './clients/rf1-preview-service.js';
 import { ServicioInsercionRf1 } from './clients/rf1-insertion-service.js';
+import { ServicioComplementos } from './clients/complementos-service.js';
 
 /** Runtime compuesto que expone HTTP privado y un cierre coordinado de recursos. */
 export interface RuntimeAuth {
@@ -111,6 +112,14 @@ export async function crearRuntimeAuth(
       reloj,
       insercionRf1Habilitada,
     );
+    const complementos = new ServicioComplementos(
+      accesoClientes,
+      perfilesConexion,
+      repositorio,
+      reloj,
+      undefined,
+      clientes,
+    );
     const preferencias = new ServicioPreferenciasUsuario(
       new RepositorioPreferenciasUsuarioPostgres(database),
     );
@@ -129,6 +138,7 @@ export async function crearRuntimeAuth(
       accesoClientes,
       vistaPreviaRf1,
       insercionRf1,
+      complementos,
       preferencias,
       ...(generarIdSolicitud === undefined ? {} : { generarIdSolicitud }),
     });

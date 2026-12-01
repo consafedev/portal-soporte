@@ -1,9 +1,7 @@
-import { createHash } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 import { getCACertificates } from 'node:tls';
 import { describe, expect, it } from 'vitest';
 import {
-  coincideFingerprintSsh,
   crearOpcionesAutenticacionSsh,
   crearOpcionesConexionMysql,
 } from '../../packages/connectors/src/mysql2-ssh-factories.js';
@@ -84,13 +82,22 @@ describe('configuración de fábricas MySQL y SSH', () => {
     });
   });
 
-  it('genera el verificador de fingerprint OpenSSH sin padding base64', () => {
-    const claveHostSintetica = Buffer.from('clave-host-ssh-sintetica');
-    const fingerprint = `SHA256:${createHash('sha256').update(claveHostSintetica).digest('base64').replace(/=+$/u, '')}`;
+  it('omite TLS MySQL adicional en túnel SSH según AP-023', () => {
+    const datos = crearDatos();
+    const opciones = crearOpcionesConexionMysql(
+      {
+        ...datos,
+        gateway: {
+          id: 'gateway-sintetico',
+          hostname: 'ssh.test.invalid',
+          address: '192.0.2.21',
+          port: 22,
+        },
+      },
+      new PassThrough(),
+    );
 
-    expect(coincideFingerprintSsh(claveHostSintetica, fingerprint)).toBe(true);
-    expect(coincideFingerprintSsh(claveHostSintetica, `${fingerprint.slice(0, -1)}x`)).toBe(false);
-    expect(coincideFingerprintSsh(claveHostSintetica, 'SHA256:huella-invalida')).toBe(false);
+    expect(opciones.ssl).toBeUndefined();
   });
 
   it('configura contraseña SSH sin agregar campos de llave o agente', () => {

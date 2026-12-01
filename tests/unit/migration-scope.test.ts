@@ -48,7 +48,7 @@ function probarCorreccionNulaDeMigracion0010(): void {
   };
   const migracion = readFileSync(rutaMigracion, 'utf8');
 
-  expect(journal.entries.at(-1)?.tag).toBe('0010_connection_profile_complete_endpoint');
+  expect(journal.entries[10]?.tag).toBe('0010_connection_profile_complete_endpoint');
   expect([...migracion.matchAll(/ALTER TABLE "([^"]+)"\."([^"]+)"/gu)]).toHaveLength(1);
   expect(migracion).toContain('client_connection_profiles_complete_endpoint_check');
   expect(migracion).toContain('"portal"."client_connection_profiles"');
@@ -56,6 +56,39 @@ function probarCorreccionNulaDeMigracion0010(): void {
   expect(migracion).toContain('"destination_port" IS NOT NULL');
   expect(migracion).toMatch(/ADD CONSTRAINT/iu);
   expect(migracion).not.toMatch(/\b(?:DROP|DELETE|TRUNCATE)\b/iu);
+}
+
+/** Confirma que 0011 amplíe solo el allowlist de capacidades en portal. */
+function probarCapacidadesComplementosAditivas(): void {
+  const rutaJournal = resolve(process.cwd(), 'apps/api/drizzle/meta/_journal.json');
+  const rutaMigracion = resolve(
+    process.cwd(),
+    'apps/api/drizzle/0011_complementos_capabilities.sql',
+  );
+  const journal = JSON.parse(readFileSync(rutaJournal, 'utf8')) as {
+    readonly entries: readonly { readonly tag: string }[];
+  };
+  const migracion = readFileSync(rutaMigracion, 'utf8');
+
+  expect(journal.entries.at(-2)?.tag).toBe('0011_complementos_capabilities');
+  expect(journal.entries.at(-1)?.tag).toBe('0012_ssh_desktop_compat');
+  expect(migracion).toContain('client_capabilities_id_check');
+  expect(migracion).toContain("'complementos:read'");
+  expect(migracion).toContain("'complementos:insert-missing'");
+  expect(migracion).toContain("'complementos:mark-paid'");
+  expect(migracion).toContain('ALTER TABLE "portal"."client_capabilities"');
+  expect(migracion).not.toMatch(
+    /^\s*(?:INSERT INTO|UPDATE |DELETE FROM|TRUNCATE|DROP TABLE|DROP COLUMN)/imu,
+  );
+  expect(migracion).toContain('DROP CONSTRAINT "client_capabilities_id_check"');
+
+  const migracionSsh = readFileSync(
+    resolve(process.cwd(), 'apps/api/drizzle/0012_ssh_desktop_compat.sql'),
+    'utf8',
+  );
+  expect(migracionSsh).toContain('gateway_fingerprint" IS NULL OR');
+  expect(migracionSsh).toContain('gateway_fingerprint" ~');
+  expect(migracionSsh).not.toMatch(/\b(?:DROP TABLE|DROP COLUMN|DELETE FROM|TRUNCATE)\b/iu);
 }
 
 /** Registra las pruebas de límites de las migraciones del Portal. */
@@ -70,5 +103,9 @@ describe('migración aditiva de destinos PS-005.4', () => {
   it(
     'añade una restricción que rechaza valores incompletos con semántica NULL',
     probarCorreccionNulaDeMigracion0010,
+  );
+  it(
+    'amplía solo el allowlist de capacidades del módulo Complementos',
+    probarCapacidadesComplementosAditivas,
   );
 });

@@ -395,7 +395,7 @@ test('ADMIN ve los controles de conexión y el formulario elimina el secreto sin
   await tarjeta.getByLabel('Nombre del perfil').focus();
   await expect(tarjeta.getByLabel('Nombre del perfil')).toBeFocused();
 
-  const botonTemaOscuro = page.getByRole('button', { name: 'Cambiar a tema oscuro' });
+  const botonTemaOscuro = page.getByRole('switch', { name: 'Tema oscuro' });
   if (await botonTemaOscuro.count()) {
     await botonTemaOscuro.click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

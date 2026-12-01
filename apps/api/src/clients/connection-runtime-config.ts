@@ -143,16 +143,19 @@ function analizarDestinoMySql(valor: unknown): DestinoMySqlPermitido {
   };
 }
 
-/** Valida gateway SSH con fingerprint explícito; nunca admite agent, shell ni comandos. */
+/** Valida gateway SSH e ignora el fingerprint legacy; nunca admite agent, shell ni comandos. */
 function analizarGatewaySsh(valor: unknown): GatewaySshPermitido {
   if (
     !esObjeto(valor) ||
-    !tieneCamposExactos(valor, ['id', 'hostname', 'address', 'port', 'fingerprint']) ||
+    !(
+      tieneCamposExactos(valor, ['id', 'hostname', 'address', 'port']) ||
+      tieneCamposExactos(valor, ['id', 'hostname', 'address', 'port', 'fingerprint'])
+    ) ||
     typeof valor['id'] !== 'string' ||
     typeof valor['hostname'] !== 'string' ||
     typeof valor['address'] !== 'string' ||
     typeof valor['port'] !== 'number' ||
-    typeof valor['fingerprint'] !== 'string'
+    ('fingerprint' in valor && typeof valor['fingerprint'] !== 'string')
   ) {
     throw new Error('CONNECTOR_POLICY_INVALID');
   }
@@ -161,7 +164,6 @@ function analizarGatewaySsh(valor: unknown): GatewaySshPermitido {
     hostname: valor['hostname'],
     address: valor['address'],
     port: valor['port'],
-    fingerprint: valor['fingerprint'],
   };
 }
 

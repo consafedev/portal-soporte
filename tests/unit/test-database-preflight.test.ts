@@ -368,6 +368,7 @@ describe('validación del estado persistente de la base de pruebas', () => {
     'hash-0008',
     'hash-0009',
     'hash-0010',
+    'hash-0011',
   ].map((hash) => [hash]);
 
   it('acepta una base nueva antes de aplicar migraciones', () => {
@@ -387,6 +388,14 @@ describe('validación del estado persistente de la base de pruebas', () => {
     expect(
       validarEstadoEsquemaBasePrueba(crearEstadoMigrado(hashesEsperados), hashesEsperados),
     ).toBe('migrado');
+  });
+
+  it('acepta el estado exacto 0010 como pendiente de la migración de capacidades de Complementos 0011', () => {
+    const estadoAnterior = crearEstadoMigrado(hashesEsperados.slice(0, -1));
+
+    expect(validarEstadoEsquemaBasePrueba(estadoAnterior, hashesEsperados)).toBe(
+      'migracion-pendiente',
+    );
   });
 
   it('acepta el estado exacto 0009 como pendiente de la migración correctiva 0010', () => {

@@ -6,3 +6,4 @@ export * from './mysql2-ssh-factories.js';
 export * from './network-destination-policy.js';
 export * from './mysql-rf1-invoice-mapper.js';
 export * from './mysql-rf1-invoice-insert.js';
+export * from './mysql-complementos-operations.js';

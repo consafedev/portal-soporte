@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type JSX } from 'react';
 import type { RespuestaUsuarioAdmin } from '@portal-soporte/contracts/auth';
 import type { AccesoClienteAdminContrato } from '@portal-soporte/contracts/clients';
+import type { CapacidadClienteContrato } from '@portal-soporte/contracts/clients';
 import {
   concederAccesoCliente,
   establecerCapacidadCliente,
@@ -48,6 +49,9 @@ export function AdministracionAccesoCliente({
   const [capacidadEjecucionOptimista, setCapacidadEjecucionOptimista] = useState<boolean | null>(
     null,
   );
+  const [capacidadesComplementosOptimistas, setCapacidadesComplementosOptimistas] = useState<
+    Partial<Record<CapacidadClienteContrato, boolean>>
+  >({});
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
@@ -195,6 +199,25 @@ export function AdministracionAccesoCliente({
     ).finally(() => actualizarOptimista(null));
   }
 
+  /** Guarda una capacidad independiente de Complementos con confirmación del estado persistido.
+   * @param capacidad - Permiso específico de lectura o mutación por cliente.
+   * @param habilitada - Estado que solicita el administrador.
+   * @returns No retorna valor; comunica el resultado mediante el estado accesible.
+   * @effects Actualiza el valor optimista y luego recarga la autorización desde el backend.
+   */
+  function manejarCapacidadComplementos(
+    capacidad: Extract<CapacidadClienteContrato, `complementos:${string}`>,
+    habilitada: boolean,
+  ): void {
+    setCapacidadesComplementosOptimistas((actuales) => ({ ...actuales, [capacidad]: habilitada }));
+    void guardarOperacion(
+      () => establecerCapacidadCliente(clientId, capacidad, habilitada),
+      `La capacidad ${capacidad} se actualizó.`,
+    ).finally(() =>
+      setCapacidadesComplementosOptimistas((actuales) => ({ ...actuales, [capacidad]: undefined })),
+    );
+  }
+
   /**
    * Renderiza una asignación vigente con identidad pública y acción de revocación.
    * @param asignacion - Datos redactados del usuario y su vigencia.
@@ -335,6 +358,50 @@ export function AdministracionAccesoCliente({
                 </span>
               </span>
             </label>
+          </fieldset>
+          <fieldset className="grupo-capacidades-rf1">
+            <legend>Capacidades de Complementos</legend>
+            {(
+              [
+                [
+                  'complementos:read',
+                  'Permitir analizar complementos',
+                  'Consultar estados y previsualizar facturas relacionadas.',
+                ],
+                [
+                  'complementos:insert-missing',
+                  'Permitir insertar facturas faltantes',
+                  'Crear filas faltantes como PAGADA desde los datos del XML.',
+                ],
+                [
+                  'complementos:mark-paid',
+                  'Permitir marcar PAGADA y eliminar complemento previo',
+                  'Cambiar filas CONTABILIZADO a PAGADA o restablecer facturas CON/PARCIAL CON COMPLEMENTO.',
+                ],
+              ] as const
+            ).map(([capacidad, titulo, descripcion]) => {
+              const confirmada =
+                resumen.capacidades.find((fila) => fila.capabilityId === capacidad)?.enabled ??
+                false;
+              const optimista = capacidadesComplementosOptimistas[capacidad];
+              return (
+                <label className="capacidad-rf1" key={capacidad}>
+                  <input
+                    type="checkbox"
+                    checked={optimista ?? confirmada}
+                    onChange={(evento) =>
+                      manejarCapacidadComplementos(capacidad, evento.currentTarget.checked)
+                    }
+                    disabled={guardando || !clienteActivo}
+                    aria-label={titulo}
+                  />
+                  <span>
+                    <strong>{titulo}</strong>
+                    <span className="texto-secundario">{descripcion}</span>
+                  </span>
+                </label>
+              );
+            })}
           </fieldset>
           {!clienteActivo ? (
             <p className="ayuda-campo">Activa el cliente antes de configurar su capacidad.</p>

@@ -28,6 +28,8 @@ import type { ServicioAccesoCliente } from './clients/client-access-service.js';
 import type { ServicioVistaPreviaRf1 } from './clients/rf1-preview-service.js';
 import { registrarRutasVistaPreviaRf1 } from './routes/rf1-preview-routes.js';
 import type { ServicioInsercionRf1 } from './clients/rf1-insertion-service.js';
+import type { ServicioComplementos } from './clients/complementos-service.js';
+import { registrarRutasComplementos } from './routes/complementos-routes.js';
 
 const CAMPOS_SENSIBLES_LOG = [
   'req.headers.cookie',
@@ -75,6 +77,8 @@ export interface DependenciasServidorAuth {
   readonly vistaPreviaRf1?: ServicioVistaPreviaRf1;
   /** Servicio opcional de inserción detrás del gate global operativo. */
   readonly insercionRf1?: ServicioInsercionRf1;
+  /** Servicio opcional, independiente de RF-1, para analizar y operar complementos de pago. */
+  readonly complementos?: ServicioComplementos;
   /** Generador opcional de IDs de solicitud para aislar trazas sintéticas de integración. */
   readonly generarIdSolicitud?: () => string;
 }
@@ -196,19 +200,21 @@ export async function crearServidorAuth(
       reloj: dependencias.reloj,
     });
   }
-  if (dependencias.vistaPreviaRf1 !== undefined) {
+  if (dependencias.vistaPreviaRf1 !== undefined || dependencias.complementos !== undefined) {
     await aplicacion.register(fastifyMultipart, {
       throwFileSizeLimit: true,
       limits: {
         files: 100,
-        fields: 0,
-        parts: 100,
+        fields: 2,
+        parts: 102,
         fileSize: 5 * 1024 * 1024,
-        fieldNameSize: 16,
-        fieldSize: 0,
+        fieldNameSize: 32,
+        fieldSize: 512 * 1024,
         headerPairs: 64,
       },
     });
+  }
+  if (dependencias.vistaPreviaRf1 !== undefined) {
     await registrarRutasVistaPreviaRf1(aplicacion, {
       configuracion: dependencias.configuracion,
       sesiones: dependencias.sesiones,
@@ -216,6 +222,13 @@ export async function crearServidorAuth(
       insercion: dependencias.insercionRf1,
       auditoria: dependencias.auditoria,
       reloj: dependencias.reloj,
+    });
+  }
+  if (dependencias.complementos !== undefined) {
+    await registrarRutasComplementos(aplicacion, {
+      configuracion: dependencias.configuracion,
+      sesiones: dependencias.sesiones,
+      complementos: dependencias.complementos,
     });
   }
   await dependencias.autenticacion.preparar();

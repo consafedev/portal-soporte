@@ -125,7 +125,13 @@ export function establecerCapacidadCliente(
   capacidad: CapacidadClienteContrato,
   enabled: boolean,
 ): Promise<void> {
-  if (capacidad !== 'rf-1:read' && capacidad !== 'rf-1:execute') {
+  if (
+    capacidad !== 'rf-1:read' &&
+    capacidad !== 'rf-1:execute' &&
+    capacidad !== 'complementos:read' &&
+    capacidad !== 'complementos:insert-missing' &&
+    capacidad !== 'complementos:mark-paid'
+  ) {
     throw new ErrorApiClientes('CAPABILITY_UNAVAILABLE', 403);
   }
   return enviarMutacionAcceso(

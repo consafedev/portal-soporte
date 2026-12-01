@@ -247,7 +247,7 @@ describe('ServicioPerfilesConexion', () => {
     });
   });
 
-  it('exige una fingerprint SHA-256 válida antes de cifrar credenciales SSH', async () => {
+  it('acepta perfiles SSH sin fingerprint según AP-023', async () => {
     const cifrador = crearCifrador();
     const cifrar = vi.spyOn(cifrador, 'cifrar');
     const repositorio = crearRepositorio({
@@ -272,39 +272,33 @@ describe('ServicioPerfilesConexion', () => {
       () => profileId,
     );
 
-    const entradas = [
-      { hostname: 'ssh.autoservicio.test', port: 22 },
-      { hostname: 'ssh.autoservicio.test', port: 22, fingerprint: 'SHA256:invalida' },
-    ];
-    for (const gatewaySsh of entradas) {
-      const entrada = {
-        nombre: 'Túnel SSH sintético',
-        tipo: 'MYSQL_SSH',
-        entorno: 'TEST',
-        destinoMySql: { hostname: 'mysql.autoservicio.test', port: 3306 },
-        gatewaySsh,
-        baseDatos: 'portal_test_fixture',
-        credenciales: {
-          mysqlUsername: 'usuario-sintetico',
-          mysqlPassword: 'secreto-sintetico',
-          ssh: {
-            username: 'ssh-sintetico',
-            authentication: 'PASSWORD',
-            password: 'secreto-ssh-sintetico',
-          },
+    const entrada = {
+      nombre: 'Túnel SSH sintético',
+      tipo: 'MYSQL_SSH',
+      entorno: 'TEST',
+      destinoMySql: { hostname: 'mysql.autoservicio.test', port: 3306 },
+      gatewaySsh: { hostname: 'ssh.autoservicio.test', port: 22 },
+      baseDatos: 'portal_test_fixture',
+      credenciales: {
+        mysqlUsername: 'usuario-sintetico',
+        mysqlPassword: 'secreto-sintetico',
+        ssh: {
+          username: 'ssh-sintetico',
+          authentication: 'PASSWORD',
+          password: 'secreto-ssh-sintetico',
         },
-      } as unknown as SolicitudCrearPerfilConexionAdmin;
+      },
+    } as unknown as SolicitudCrearPerfilConexionAdmin;
 
-      await expect(servicio.crear(clientId, entrada, actor)).rejects.toMatchObject({
-        code: 'DESTINATION_INVALID',
-        statusCode: 422,
-      });
-    }
-    expect(cifrar).not.toHaveBeenCalled();
-    expect(repositorio.altas).toEqual([]);
+    const creado = await servicio.crear(clientId, entrada, actor);
+
+    expect(creado.tipo).toBe('MYSQL_SSH');
+    expect(creado.gatewaySsh).toEqual({ hostname: 'ssh.autoservicio.test', port: 22 });
+    expect(cifrar).toHaveBeenCalledOnce();
+    expect(repositorio.altas).toHaveLength(1);
   });
 
-  it('persiste y devuelve a ADMIN el endpoint SSH y su fingerprint sin secretos', async () => {
+  it('persiste y devuelve a ADMIN el endpoint SSH sin revelar secretos', async () => {
     const repositorio = crearRepositorio({
       ...crearPerfilPersistido(await crearCifrador().cifrar(Buffer.from('fixture'), contexto)),
     });
@@ -326,8 +320,6 @@ describe('ServicioPerfilesConexion', () => {
       { ahora: () => now },
       () => profileId,
     );
-    const fingerprint = `SHA256:${'A'.repeat(43)}`;
-
     const creado = await servicio.crear(
       clientId,
       {
@@ -335,11 +327,7 @@ describe('ServicioPerfilesConexion', () => {
         tipo: 'MYSQL_SSH',
         entorno: 'TEST',
         destinoMySql: { hostname: 'MYSQL.AUTOSERVICIO.TEST', port: 3306 },
-        gatewaySsh: {
-          hostname: 'SSH.AUTOSERVICIO.TEST',
-          port: 22,
-          fingerprint,
-        },
+        gatewaySsh: { hostname: 'SSH.AUTOSERVICIO.TEST', port: 22 },
         baseDatos: 'portal_test_fixture',
         credenciales: {
           mysqlUsername: 'usuario-sintetico',
@@ -356,12 +344,11 @@ describe('ServicioPerfilesConexion', () => {
 
     expect(repositorio.altas[0]).toMatchObject({
       destinoMySql: { hostname: 'mysql.autoservicio.test', port: 3306 },
-      gatewaySsh: { hostname: 'ssh.autoservicio.test', port: 22, fingerprint },
+      gatewaySsh: { hostname: 'ssh.autoservicio.test', port: 22 },
     });
     expect(servicio.presentarPerfilAdmin(creado).gatewaySsh).toEqual({
       hostname: 'ssh.autoservicio.test',
       port: 22,
-      fingerprint,
     });
     expect(JSON.stringify(servicio.presentarPerfilAdmin(creado))).not.toContain('secreto');
   });

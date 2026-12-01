@@ -13,6 +13,7 @@ import type {
   DestinoGatewaySsh,
   DestinoMySqlAutorizado,
   PerfilConexionPrueba,
+  FilaFacturaComplementos,
 } from '../../packages/core/src/clients/secret-custody-ports.js';
 import type { DatosConexionMySql } from '../../packages/connectors/src/mysql-connection-broker.js';
 import type { EntradaMapeoFacturaRf1 } from '../../packages/connectors/src/mysql-rf1-invoice-mapper.js';
@@ -53,7 +54,6 @@ const gatewayFixture: DestinoGatewaySsh = {
   hostname: 'ssh.fixture.invalid',
   address: '127.0.0.1',
   port: configuracion.sshPort,
-  fingerprint: configuracion.sshFingerprint,
 };
 const perfilBase: PerfilConexionPrueba = {
   id: '550e8400-e29b-41d4-a716-446655440001',
@@ -328,21 +328,8 @@ async function probarTunelPassword(): Promise<void> {
   await probarLecturasRf1(perfil, configuracion.sshPassword);
 }
 
-/** Rechaza una huella no coincidente y un destino que no pertenece a la política fijada. */
-async function rechazarHuellaYDestino(): Promise<void> {
-  const perfil: PerfilConexionPrueba = {
-    ...perfilBase,
-    tipo: 'MYSQL_SSH',
-    gatewaySshId: idGateway,
-  };
-  const huellaIncorrecta = `SHA256:${'A'.repeat(43)}`;
-  const resultadoHuella = await probarConexion(
-    perfil,
-    crearCredenciales({ ssh: true }),
-    crearBroker({ gateway: { ...gatewayFixture, fingerprint: huellaIncorrecta } }, perfil),
-  );
-  expect(resultadoHuella.code).toBe('SSH_HOST_KEY_REJECTED');
-
+/** Rechaza un destino MySQL que no pertenece a la política fijada. */
+async function rechazarDestinoNoPermitido(): Promise<void> {
   const resultadoDestino = await probarConexion(
     { ...perfilBase, destinoMySqlId: 'no_autorizado' },
     crearCredenciales(),
@@ -460,6 +447,73 @@ async function probarInsercionTransaccionalSintetica(): Promise<void> {
   await expect(existeUuidEnFixture('550E8400-E29B-41D4-A716-446655440004')).resolves.toBe(false);
 }
 
+/** Verifica consulta, inserción idempotente y transición de estado con MySQL efímero real. */
+async function probarOperacionesComplementosReales(): Promise<void> {
+  const secretos = crearCredenciales();
+  const broker = crearBroker();
+  const sesion = await broker.abrirOperacionesComplementos(
+    perfilBase,
+    secretos,
+    new AbortController().signal,
+  );
+  try {
+    await expect(sesion.buscarEstados(['550E8400-E29B-41D4-A716-446655440006'])).resolves.toEqual([
+      { uuid: '550E8400-E29B-41D4-A716-446655440006', estatus: 'CONTABILIZADO' },
+    ]);
+    await expect(sesion.marcarPagada('550E8400-E29B-41D4-A716-446655440006')).resolves.toBe(
+      'ESTADO_ACTUALIZADO_VERIFICADO',
+    );
+    await expect(sesion.buscarEstados(['550E8400-E29B-41D4-A716-446655440006'])).resolves.toEqual([
+      { uuid: '550E8400-E29B-41D4-A716-446655440006', estatus: 'PAGADA' },
+    ]);
+
+    const fila: FilaFacturaComplementos = {
+      uuid: '550E8400-E29B-41D4-A716-446655440007',
+      nodocumentocontable: '',
+      ejercicio: '2025',
+      rfcReceptor: 'XAXX010101000',
+      rfcEmisor: 'COSC8001137NA',
+      folio: 'REF-7',
+      serie: '',
+      fecha: '2025-06-07',
+      monedaFAC: 'MXN',
+      totalFAC: '100.00',
+      subtotalFAC: '100.00',
+      importeIvaFAC: '0.00',
+      rutaXml: 'Agregado automáticamente por Complementos',
+      rutaPdf: '',
+      estatus: 'PAGADA',
+      version: '4.0',
+      fechaCarga: '2026-11-24 12:00:00',
+      nea: '',
+      tipoComprobante: 'I',
+      metododepago: '',
+      formadepago: '',
+      numctapago: '',
+      referencia: 'REF-7',
+      nodocumentopago: 'PAY-7',
+      noa: '',
+      creadoPor: 'fixture',
+      nodocumentologistico: '',
+      sociedad: '',
+      retencionIsr: '0',
+      retencionIva: '0',
+      retencionIeps: '0',
+      moduloOrigen: 'REF',
+      detraccion_pe: '0',
+    };
+    await expect(sesion.buscarEstados([fila.uuid])).resolves.toEqual([]);
+    await expect(sesion.insertarFactura(fila)).resolves.toBe('INSERTADA_VERIFICADA');
+    await expect(sesion.buscarEstados([fila.uuid])).resolves.toEqual([
+      { uuid: fila.uuid, estatus: 'PAGADA' },
+    ]);
+    await expect(sesion.insertarFactura(fila)).resolves.toBe('YA_EXISTE');
+  } finally {
+    await sesion.cerrar();
+  }
+  expect([...secretos].every((byte) => byte === 0)).toBe(true);
+}
+
 /** Cierra el listener local del caso de timeout al terminar la suite aislada. */
 async function cerrarServidorSinRespuesta(): Promise<void> {
   if (servidorSinRespuesta === undefined) {
@@ -484,13 +538,13 @@ describe('conector MySQL real con servicios sintéticos efímeros', () => {
   it('resuelve catálogos RF-1 con TCP/TLS y cuenta MySQL de solo lectura', async () => {
     await probarLecturasRf1(perfilBase);
   });
-  it('ejecuta SELECT 1 por SSH y TLS con llave PEM', probarTunelPem);
-  it('resuelve catálogos RF-1 a través de SSH y TLS', async () => {
+  it('ejecuta SELECT 1 por SSH con llave PEM y host key automática', probarTunelPem);
+  it('resuelve catálogos RF-1 a través de SSH sin TLS adicional', async () => {
     await probarLecturasRf1({ ...perfilBase, tipo: 'MYSQL_SSH', gatewaySshId: idGateway });
   });
-  it('ejecuta SELECT 1 por SSH y TLS con llave PPK v2 RSA', probarTunelPpk);
-  it('ejecuta SELECT 1 por SSH y TLS con contraseña sintética', probarTunelPassword);
-  it('rechaza fingerprint SSH incorrecta y destinos fuera de allowlist', rechazarHuellaYDestino);
+  it('ejecuta SELECT 1 por SSH con llave PPK v2 RSA', probarTunelPpk);
+  it('ejecuta SELECT 1 por SSH con contraseña sintética', probarTunelPassword);
+  it('rechaza destinos fuera de allowlist', rechazarDestinoNoPermitido);
   it(
     'rechaza puertos no permitidos aunque el cliente solicite un forward',
     rechazarPuertoNoPermitido,
@@ -500,5 +554,9 @@ describe('conector MySQL real con servicios sintéticos efímeros', () => {
   it(
     'inserta sintéticos por transacción, detecta duplicados concurrentes y revierte errores',
     probarInsercionTransaccionalSintetica,
+  );
+  it(
+    'ejecuta las operaciones de Complementos con INSERT, UPDATE y verificación acotados',
+    probarOperacionesComplementosReales,
   );
 });

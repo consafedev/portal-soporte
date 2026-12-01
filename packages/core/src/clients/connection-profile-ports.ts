@@ -18,10 +18,10 @@ export interface EndpointConexionPersistido {
   readonly port: number;
 }
 
-/** Endpoint SSH persistido con fingerprint SHA-256 verificada explícitamente. */
+/** Endpoint SSH persistido; puede conservar una huella legacy que ya no se consulta. */
 export interface GatewaySshPersistido extends EndpointConexionPersistido {
-  /** Fingerprint OpenSSH SHA-256 sin relleno base64. */
-  readonly fingerprint: string;
+  /** Huella legacy opcional, ignorada por AP-023 y no devuelta a la interfaz. */
+  readonly fingerprint?: string | null;
 }
 
 /** Metadatos internos de un perfil; los endpoints solo pueden serializarse en rutas ADMIN. */
@@ -42,7 +42,7 @@ export interface PerfilConexionCliente {
   readonly gatewaySshId: string | null;
   /** Endpoint persistido para uso server-side y presentación ADMIN; no exponer a SUPPORT. */
   readonly destinoMySql?: EndpointConexionPersistido | null;
-  /** Gateway y fingerprint persistidos; no exponer a SUPPORT. */
+  /** Gateway persistido; no exponer a SUPPORT. */
   readonly gatewaySsh?: GatewaySshPersistido | null;
   /** Nombre de la base MySQL, sin hostname, usuario o contraseña. */
   readonly baseDatos: string;
@@ -82,7 +82,7 @@ export interface AltaPerfilConexionPersistido {
   readonly destinoMySql?: EndpointConexionPersistido | null;
   /** Referencia interna derivada del perfil cuando se usa SSH. */
   readonly gatewaySshId: string | null;
-  /** Endpoint y fingerprint SSH; null para conexión directa o perfil legacy. */
+  /** Endpoint SSH; null para conexión directa o perfil legacy. */
   readonly gatewaySsh?: GatewaySshPersistido | null;
   /** Base MySQL acotada, validada por la capa de aplicación. */
   readonly baseDatos: string;

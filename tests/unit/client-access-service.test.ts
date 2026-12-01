@@ -160,6 +160,28 @@ async function probarCapacidadDeEjecucionAdministrable(): Promise<void> {
   );
 }
 
+/** Comprueba que Complementos admite lectura y operaciones distintas y revocables. */
+async function probarCapacidadesComplementos(): Promise<void> {
+  const { servicio, repositorio } = crearServicio();
+  await expect(
+    servicio.exigir(actorSupport, CLIENT_ID, 'complementos:read' as never),
+  ).resolves.toBeUndefined();
+  await expect(
+    servicio.establecerCapacidad(
+      CLIENT_ID,
+      'complementos:insert-missing' as never,
+      true,
+      actorAdmin,
+    ),
+  ).resolves.toBeUndefined();
+  expect(repositorio.establecerCapacidad).toHaveBeenCalledWith(
+    CLIENT_ID,
+    'complementos:insert-missing',
+    true,
+    actorAdmin,
+  );
+}
+
 /** Requiere usuario ADMIN activo antes de permitir la administración del catálogo. */
 async function probarMutacionesSoloAdminActivo(): Promise<void> {
   const { servicio, repositorio } = crearServicio({
@@ -243,6 +265,7 @@ function definirPruebasAccesoCliente(): void {
     'permite a ADMIN asignar rf-1:execute y exige el permiso en solicitudes actuales',
     probarCapacidadDeEjecucionAdministrable,
   );
+  it('permite gestionar capacidades independientes de Complementos', probarCapacidadesComplementos);
   it('exige un ADMIN activo para conceder acceso', probarMutacionesSoloAdminActivo);
   it(
     'permite reactivar el historial tras revocar el acceso anterior',

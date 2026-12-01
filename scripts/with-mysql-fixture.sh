@@ -283,6 +283,7 @@ iniciar_contenedores_aislados() {
     printf "GRANT SELECT ON portal_fixture.sap_proveedor TO 'portal_fixture_app'@'%%';\n"
     printf "GRANT SELECT ON portal_fixture.factura TO 'portal_fixture_app'@'%%';\n"
     printf "GRANT INSERT ON portal_fixture.factura TO 'portal_fixture_app'@'%%';\n"
+    printf "GRANT UPDATE ON portal_fixture.factura TO 'portal_fixture_app'@'%%';\n"
   } > "${directorio_temporal}/fixture-user.sql"
   aplicar_permisos_restrictivos 0600 "${directorio_temporal}/fixture-user.sql" archivo
   docker exec --env "MYSQL_PWD=${password_root}" -i "${contenedor_mysql}" \

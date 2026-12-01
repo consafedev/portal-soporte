@@ -9,12 +9,17 @@ import type {
   ResultadoPruebaConexion,
   SesionInsercionRf1,
   SesionLecturaRf1,
+  SesionOperacionesComplementos,
 } from '../../core/src/clients/secret-custody-ports.js';
 import { SesionMysqlRf1, type ConsultaFijaRf1 } from './mysql-rf1-catalog.js';
 import {
   SesionInsercionMysqlRf1,
   type EjecutorTransaccionFacturaRf1,
 } from './mysql-rf1-invoice-insert.js';
+import {
+  SesionMysqlComplementos,
+  type EjecutorComplementosMySql,
+} from './mysql-complementos-operations.js';
 import {
   ErrorPoliticaDestino,
   PoliticaDireccionesDestino,
@@ -24,10 +29,10 @@ import {
 /** Destino MySQL fijo, con hostname TLS y dirección IP previamente aprobada. */
 export type DestinoMySqlPermitido = DestinoMySqlAutorizado;
 
-/** Gateway SSH fijo con dirección IP y fingerprint de host aprobados. */
+/** Gateway SSH fijo con dirección IP aprobada; la host key se acepta bajo AP-023. */
 export type GatewaySshPermitido = DestinoGatewaySsh;
 
-/** Material TLS descifrado solo durante una prueba de conexión. */
+/** Material TLS descifrado para la conexión TCP directa; se omite dentro de SSH. */
 export interface MaterialTlsConexion {
   /** CA privada opcional para validar la cadena del servidor. */
   readonly ca?: string;
@@ -68,7 +73,7 @@ export interface DatosConexionMySql {
   readonly mysqlUsername: string;
   /** Contraseña MySQL temporal descifrada en memoria. */
   readonly mysqlPassword: string;
-  /** Material TLS temporal con validación de servidor obligatoria. */
+  /** Material TLS temporal; la fábrica lo aplica solo cuando no existe túnel SSH. */
   readonly tls: MaterialTlsConexion & { readonly rejectUnauthorized: true };
   /** Gateway SSH fijo si el perfil usa túnel. */
   readonly gateway?: GatewaySshPermitido;
@@ -102,7 +107,22 @@ export interface ConexionMySqlPrueba {
 export interface ConexionMySqlTransaccionalRf1
   extends ConexionMySqlPrueba, EjecutorTransaccionFacturaRf1 {}
 
-/** Crea una única conexión MySQL con TLS obligatorio o stream SSH previamente validado. */
+/** Conexión que expone únicamente consultas transaccionales preparadas de Complementos. */
+export interface ConexionMySqlTransaccionalComplementos extends ConexionMySqlPrueba {
+  /** Ejecuta SQL enumerado y parámetros ligados de Complementos. */
+  ejecutarComplementos(
+    consulta: string,
+    parametros: readonly (string | null)[],
+  ): Promise<{ readonly rows: readonly unknown[]; readonly affectedRows: number }>;
+  /** Inicia transacción individual. */
+  iniciarTransaccion(): Promise<void>;
+  /** Confirma la transacción individual. */
+  confirmarTransaccion(): Promise<void>;
+  /** Revierte la transacción individual. */
+  revertirTransaccion(): Promise<void>;
+}
+
+/** Crea una única conexión MySQL con TLS directo o stream SSH autorizado. */
 export interface FabricaConexionMySql {
   /** Abre el socket al destino fijado y devuelve un recurso cerrable. */
   conectar(datos: DatosConexionMySql, senal: AbortSignal): Promise<ConexionMySqlPrueba>;
@@ -111,6 +131,11 @@ export interface FabricaConexionMySql {
     datos: DatosConexionMySql,
     senal: AbortSignal,
   ): Promise<ConexionMySqlTransaccionalRf1>;
+  /** Abre una conexión para las consultas fijas del módulo Complementos. */
+  conectarParaComplementos?(
+    datos: DatosConexionMySql,
+    senal: AbortSignal,
+  ): Promise<ConexionMySqlTransaccionalComplementos>;
 }
 
 /** Túnel TCP SSH sin shell ni forwarding a destinos distintos del permitido. */
@@ -123,7 +148,7 @@ export interface TunelSshPrueba {
   abortar(): void;
 }
 
-/** Abre un único forward autenticado con fingerprint SSH y destino MySQL aprobados. */
+/** Abre un único forward SSH con gateway y destino MySQL aprobados. */
 export interface FabricaTunelSsh {
   /** Conecta al gateway y redirige exclusivamente al IP/puerto fijado de MySQL. */
   abrir(
@@ -267,6 +292,37 @@ export class ClientConnectionBrokerMySql implements ClientConnectionBroker {
       cerrar: recurso.cerrar,
     };
     return new SesionInsercionMysqlRf1(ejecutor, this.timeoutMs);
+  }
+
+  /** Abre una sesión del módulo Complementos mediante el broker de destino seguro.
+   * @param perfil Perfil persistido y autorizado por cliente.
+   * @param secretos Buffer mutable descifrado que se limpia durante la conexión.
+   * @param senalExterna Señal de cancelación asociada a la solicitud autenticada.
+   * @returns Sesión con lecturas, INSERT y cambio de estatus fijos.
+   */
+  public async abrirOperacionesComplementos(
+    perfil: PerfilConexionPrueba,
+    secretos: Uint8Array,
+    senalExterna: AbortSignal,
+  ): Promise<SesionOperacionesComplementos> {
+    const conectar = this.mysql.conectarParaComplementos;
+    if (conectar === undefined) {
+      secretos.fill(0);
+      throw new Error('COMPLEMENTOS_CONNECTOR_UNAVAILABLE');
+    }
+    const recurso = await this.abrirConexionRf1(perfil, secretos, senalExterna, (datos, senal) =>
+      conectar.call(this.mysql, datos, senal),
+    );
+    const conexion = recurso.conexion;
+    const ejecutor: EjecutorComplementosMySql = {
+      ejecutar: (consulta, parametros) => conexion.ejecutarComplementos(consulta, parametros),
+      iniciarTransaccion: () => conexion.iniciarTransaccion(),
+      confirmarTransaccion: () => conexion.confirmarTransaccion(),
+      revertirTransaccion: () => conexion.revertirTransaccion(),
+      abortar: recurso.abortar,
+      cerrar: recurso.cerrar,
+    };
+    return new SesionMysqlComplementos(ejecutor, this.timeoutMs);
   }
 
   /**
@@ -559,17 +615,10 @@ export class ClientConnectionBrokerMySql implements ClientConnectionBroker {
     if (endpointGateway === undefined) {
       throw new ErrorConectorPrueba('DESTINATION_NOT_ALLOWED');
     }
-    const gatewayFijado = await this.politicaDirecciones.fijarGatewaySsh(
-      endpointGateway,
-      endpointGateway.fingerprint,
-      senal,
-    );
+    const gatewayFijado = await this.politicaDirecciones.fijarGatewaySsh(endpointGateway, senal);
     return {
       destino,
-      gateway: {
-        ...convertirDireccionFijada(gatewayFijado, perfil.gatewaySshId ?? perfil.id),
-        fingerprint: endpointGateway.fingerprint,
-      },
+      gateway: convertirDireccionFijada(gatewayFijado, perfil.gatewaySshId ?? perfil.id),
     };
   }
 }
@@ -636,9 +685,9 @@ function destinoValido(destino: DestinoMySqlPermitido): boolean {
   );
 }
 
-/** Exige además un fingerprint SHA-256 OpenSSH para cada gateway SSH. */
+/** Valida únicamente estructura e identificador del gateway SSH fijado. */
 function gatewayValido(gateway: GatewaySshPermitido): boolean {
-  return destinoValido(gateway) && /^SHA256:[A-Za-z0-9+/]{43}$/u.test(gateway.fingerprint);
+  return destinoValido(gateway);
 }
 
 /** Acepta un hostname DNS acotado o una IP literal sin usuario ni ruta. */
@@ -701,11 +750,11 @@ function endpointPerfilValido(
   );
 }
 
-/** Exige la estructura del gateway sin adelantar la validación segura de su fingerprint. */
+/** Comprueba la forma básica del gateway antes de validar y fijar su destino de red. */
 function endpointGatewayPerfilValido(
   endpoint: PerfilConexionPrueba['gatewaySsh'],
 ): endpoint is NonNullable<PerfilConexionPrueba['gatewaySsh']> {
-  return endpointPerfilValido(endpoint) && typeof endpoint.fingerprint === 'string';
+  return endpointPerfilValido(endpoint);
 }
 
 /** Decodifica un paquete JSON limitado y rechaza campos inesperados o combinaciones inválidas. */
@@ -859,9 +908,6 @@ function clasificarFalloConector(
     return error.code;
   }
   if (etapa === 'SSH') {
-    if (error instanceof Error && error.message === 'SSH_HOST_KEY_REJECTED') {
-      return 'SSH_HOST_KEY_REJECTED';
-    }
     if (error instanceof Error && error.message === 'SSH_KEY_FORMAT_UNSUPPORTED') {
       return 'SSH_KEY_FORMAT_UNSUPPORTED';
     }

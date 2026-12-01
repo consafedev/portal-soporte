@@ -24,6 +24,7 @@ import type {
   ResultadoPruebaConexion,
   SesionInsercionRf1,
   SesionLecturaRf1,
+  SesionOperacionesComplementos,
 } from '../../../../packages/core/src/clients/secret-custody-ports.js';
 import type { RelojAuth } from '../../../../packages/core/src/auth/ports.js';
 import {
@@ -321,6 +322,35 @@ export class ServicioPerfilesConexion {
     }
   }
 
+  /** Descifra por tiempo limitado un perfil y abre operaciones fijas de Complementos.
+   * @param clientId Cliente propietario que el servicio de Complementos ya autorizó.
+   * @param profileId Perfil activo que debe seguir ligado al cliente.
+   * @param senal Cancelación de la petición que se propaga al broker.
+   * @returns Sesión limitada a conciliación y cambios PAGADA de Complementos.
+   * @effects Borra el buffer de credenciales al terminar de abrir el conector.
+   */
+  public async abrirOperacionesComplementos(
+    clientId: string,
+    profileId: string,
+    senal: AbortSignal,
+  ): Promise<SesionOperacionesComplementos> {
+    const perfil = await this.repositorio.obtenerParaPrueba(clientId, profileId);
+    if (perfil === null) throw new ErrorPerfilesConexion('PROFILE_NOT_FOUND', 404);
+    const abrirComplementos = this.broker.abrirOperacionesComplementos;
+    if (abrirComplementos === undefined) throw new ErrorPerfilesConexion('CONNECTION_FAILED', 502);
+    const solicitud = this.exigirSolicitudBroker(perfil);
+    const custodia = this.exigirCustodia();
+    let secreto: Buffer | null = null;
+    try {
+      secreto = await custodia.descifrar(perfil.sobre, crearContextoSobre(clientId, profileId));
+      return await abrirComplementos.call(this.broker, solicitud, secreto, senal);
+    } catch (error: unknown) {
+      throw convertirErrorLecturaRf1(error);
+    } finally {
+      secreto?.fill(0);
+    }
+  }
+
   /** Obtiene un endpoint persistido o resuelve uno legacy exclusivamente por su ID interno. */
   private obtenerDestinoPerfil(
     perfil: PerfilConexionCliente,
@@ -530,9 +560,9 @@ function endpointVisible(valor: {
   return { hostname: valor.hostname, port: valor.port };
 }
 
-/** Proyecta el gateway SSH sin IDs internos y conservando su fingerprint pública. */
+/** Proyecta el gateway SSH sin IDs internos ni huellas legacy. */
 function gatewayVisible(valor: GatewaySshPersistido): GatewaySshConexionAdmin {
-  return { ...endpointVisible(valor), fingerprint: valor.fingerprint };
+  return endpointVisible(valor);
 }
 
 /** Traduce la validación sintáctica de destinos a un error HTTP estable y redactado. */

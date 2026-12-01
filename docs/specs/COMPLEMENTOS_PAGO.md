@@ -1,0 +1,75 @@
+# SPEC — Módulo Complementos de pago
+
+**ID:** `complementos` · **Nombre público:** Complementos · **Versión:** 0.1.0 · **Estado:** aprobado funcionalmente para desarrollo por el propietario el 2026-11-24 · **Task:** PS-012.
+
+## 1. Alcance
+
+Lee CFDI 4.0 `TipoDeComprobante=P` con complemento de pago SAT Pagos 2.0. Selecciona clientes/perfiles MySQL ya autorizados por el Portal, analiza uno o varios XML, concilia cada UUID de `DoctoRelacionado.IdDocumento` con `factura`, presenta conteos por complemento y por lote, permite insertar registros faltantes como `PAGADA` y cambiar de `CONTABILIZADO` a `PAGADA`. Después de cada escritura vuelve a consultar las referencias seleccionadas y presenta un resultado por complemento y UUID.
+
+Complementos es independiente de `rf-1`. No importa módulos, servicios ni SQL internos de RF-1. Reutiliza exclusivamente contratos públicos de autorización, auditoría, perfiles y broker MySQL. No establece conexiones a SAP; consulta únicamente los catálogos locales `sap_sociedad` y `sap_proveedor` de la misma base MySQL, con consultas parametrizadas.
+
+## 2. Batch y resultado
+
+- Aceptar 1..100 XML por lote, hasta 5 MiB por archivo, 25 MiB agregados y 20,000 UUID relacionados únicos por lote. Esto admite seis CFDI P con más de 2,000 relaciones cada uno. Limitar profundidad/nodos XML y timeout del request; cancelar operaciones al cerrar la petición. Un documento que excede límites se rechaza antes de abrir la conexión.
+- Cada tarjeta de complemento informa UUID propio del complemento, total de UUID relacionados, encontrados, faltantes, `PAGADA`, `CONTABILIZADO`, `CON COMPLEMENTO`, `PARCIAL CON COMPLEMENTO` y otros estados. El resumen agregado cuenta UUID únicos del lote y no duplica UUID relacionado en varios complementos. `CON COMPLEMENTO` no participa en las acciones existentes; puede restaurarse únicamente con la nueva acción confirmada `Eliminar complemento previo`.
+- Permitir alcance `un complemento` o `todo el lote` para insertar faltantes y para pasar filas `CONTABILIZADO` a `PAGADA`. La agregación de pagos del lote se limita al alcance seleccionado. Los UUID no elegibles para la acción, incluidos `PAGADA`, `CON COMPLEMENTO` y otros estados, se excluyen de las transacciones.
+- `Eliminar complemento previo` admite exclusivamente `CON COMPLEMENTO` y `PARCIAL CON COMPLEMENTO`, por archivo o lote. Conserva un `nodocumentopago` no vacío; si está vacío, resuelve el documento por `Pago.NumOperacion` inequívoco del XML, luego por otra factura hermana ya existente con documento no vacío, y finalmente solicita captura manual. El documento se limita a los 10 caracteres de `factura.nodocumentopago`; un valor XML que exceda ese ancho sigue la cadena de fallback sin truncarse. En la misma transacción de hasta 250 UUID actualiza `factura.estatus` a `PAGADA`, llena el documento solo si aún está vacío y elimina todas las filas `doc_relacionado` cuyo campo `doc_relacionado` coincide con el UUID de la factura. Una ausencia de filas relacionadas es válida. Revalida estatus, verifica estatus/documento contra el valor esperado y ausencia de relaciones; commits ambiguos no se reintentan. La acción requiere confirmación/auditoría propia y reutiliza la capability `complementos:mark-paid`. Si un UUID repetido en varios XML obtiene documentos distintos, se oculta el token global y se mantienen las acciones por complemento.
+- Para cada CFDI P válido, consultar `complemento.uuid` por igualdad parametrizada. Mostrar `Estado del complemento: No cargado` si no hay coincidencia; si existe, mostrar `Complemento ya cargado` y su `fecha_carga`. El lookup es solo lectura, limitado a UUID únicos del lote y no cambia las operaciones sobre `factura`. XML inválido presenta estado no disponible.
+- El estado del lote se obtiene en una consulta por cada bloque de hasta 100 UUID únicos de complementos; la conciliación de facturas consulta bloques de hasta 1,000 UUID. Las altas usan INSERT multi-fila por bloques de hasta 250 en transacciones delimitadas; cambios a PAGADA actualizan hasta 1,000 UUID por transacción. Cada resultado conserva UUID y se verifica por lectura posterior; si un bloque revierte, los demás continúan y un resultado de commit ambiguo no se reintenta. La ruta usa timeout acotado de 90 s; 20,000 es admisión máxima, no una cifra de rendimiento certificada para destinos lentos.
+- Las operaciones agrupan facturas en bloques transaccionales acotados (250 altas o 1,000 cambios de estado), con resultado por UUID. Un bloque fallido se revierte sin detener los siguientes; los resultados distinguen insertada/verificada, ya existente, estado actualizado/verificado, sin cambio, rechazada, error revertido e indeterminado. No hay reintento automático de resultado indeterminado.
+- No conservar XML en almacenamiento, navegador remoto, Git ni logs; buffers se limpian en `finally`. El navegador muestra archivos y resultados de la solicitud activa.
+
+## 3. Extracción y cálculo
+
+- Parser namespace-aware: CFDI 4.0 y Pagos 2.0; exige raíz, emisor/receptor, timbre UUID, al menos un `Pago` y uno o más `DoctoRelacionado` con UUID válido. DTD y entidades externas están prohibidos. El XML original nunca se corrige ni se vuelve a escribir.
+- El UUID relacionado es `IdDocumento`; `Serie`, `Folio`, `MonedaDR`, `NumParcialidad`, `ImpSaldoAnt`, `ImpPagado`, `ImpSaldoInsoluto`, `ObjetoImpDR`, `ImpuestosDR`, `TrasladosDR` y `RetencionesDR` se conservan con texto decimal exacto. No confundir UUID del comprobante P con UUID de factura.
+- La fecha insertada en `factura.fecha` es la fecha calendario de `Comprobante.Fecha` del XML P menos un día calendario, sin conversión de huso horario. `ejercicio` usa el año de esa fecha resultante.
+- Para una referencia con una sola parcialidad completa, `totalFAC` se obtiene de `ImpSaldoAnt`; se valida la identidad `ImpSaldoAnt - ImpPagado = ImpSaldoInsoluto`. Para varias parcialidades del lote, se ordenan por `NumParcialidad`, se exige secuencia única y continua desde 1, consistencia de saldos entre pagos y saldo final cero; el saldo anterior inicial es el total. Si no se puede calcular, se persiste `0` conforme a AP-017 y se marca `NO_DISPONIBLE_CERO`.
+- `importeIvaFAC` suma exactamente `ImporteDR` con `ImpuestoDR=002`; retenciones ISR/IVA/IEPS suman retenciones federales `001/002/003`. Otros traslados se usan para el cálculo neto y no se asignan a columnas equivocadas. Todo cálculo usa decimal entero/textual, nunca `float`.
+- `subtotalFAC` se calcula como total reconstruido + retenciones reportadas - traslados reportados. Este valor corresponde a la base neta calculable con Pagos 2.0; el XML P no incluye el descuento original, por lo que no se presenta como reconstrucción garantizada del `Comprobante.SubTotal` del CFDI I. Si faltan datos, queda `0` y se marca su procedencia.
+- `nodocumentopago` se toma de `Pago.NumOperacion` si la relación queda asociada a un único valor no vacío de hasta 10 caracteres. Nunca se trunca. Si el XML no lo informa o el valor único excede el ancho de `factura.nodocumentopago`, se reutiliza el primer `nodocumentopago` válido (hasta 10 caracteres) de otra factura relacionada del mismo complemento que ya exista en `factura`; si no hay dato válido, queda vacío. Si el XML contiene operaciones distintas/ambiguas, queda vacío y no se usa fallback.
+- `metododepago` se toma de `DoctoRelacionado.MetodoDePagoDR` y `formadepago` de `Pago.FormaDePagoP` cuando cada campo tenga un único valor no vacío para la factura relacionada. Si falta o hay valores conflictivos entre pagos/parcialidades, se reutiliza para ese campo el primer valor no vacío de otra factura relacionada del mismo complemento que ya exista en `factura`. Si tampoco existe, usar los valores predeterminados aprobados `PPD` y `99`. Mostrar valor y procedencia en la propuesta de alta.
+- `sociedad` se busca por RFC receptor en `sap_sociedad`; se toma la primera fila del ambiente SAP activo configurado para el cliente, ordenada determinísticamente. Si no hay coincidencia de ambiente, se usa la fila solo cuando existe una única por RFC; en otros casos queda vacío.
+- `creadoPor` se busca por RFC emisor en `sap_proveedor`; se prefiere la primera fila que coincida con la `sociedad` y el `ambienteSap` obtenidos desde `sap_sociedad` por RFC receptor. Si no existe esa combinación, se revisan en orden los ambientes activos configurados para el cliente y se toma la primera fila por RFC+ambiente; sin coincidencia de ambiente, se usa una fila solo cuando existe una única por RFC. En otros casos queda vacío. No se aplican filtros `marcado_borrado` ni `contabilizar`.
+- Campos de tabla completados a partir de fuente explícita: `uuid`, RFC emisor/receptor del complemento, serie/folio/moneda del documento relacionado, fecha calculada, importes calculados, `estatus=PAGADA`, `version=4.0`, `tipoComprobante=I`, `rutaXml='Agregado automáticamente por Complementos'`, `moduloOrigen='REF'`, `fechaCarga` del servidor, `referencia=Serie+Folio`, `nodocumentopago`, `sociedad` y `creadoPor` cuando se resuelven. Los campos nuevos se incluyen en la vista previa antes de confirmar; valores no resueltos quedan vacíos.
+- `numctapago`, `rutaPdf`, `nodocumentologistico`, `noa`, `nea`, documento contable y detracción permanecen vacíos/NULL según columna y driver. Para campos numéricos obligatorios no recuperables se escribe `0` por decisión AP-017; la UI lo etiqueta `No recuperado del complemento; se guardará 0` antes de confirmar.
+
+## 4. Autorización y operaciones
+
+- Manifest inmutable: `id=complementos`, `displayName=Complementos`, `route=/modules/complementos`, `visibilityDefault=false`, tipos `MYSQL_TCP` y `MYSQL_SSH`.
+- Capacidades por cliente, deny-by-default: `complementos:read`, `complementos:insert-missing`, `complementos:mark-paid`. ADMIN opera únicamente en cliente activo con capacidad habilitada; SUPPORT requiere además asignación vigente. Revocar capacidad/asignación se refleja en la siguiente solicitud.
+- Cada request revalida sesión, actor/rol, cliente, asignación/capacidad y perfil perteneciente al cliente. Los UUID se derivan del XML validado, nunca se aceptan como autoridad desde el navegador.
+- SQL es constante, parametrizado y limitado a SELECTs por UUID de `factura` y `complemento` (`complemento` solo proyecta `uuid, fecha_carga`), conteo/borrado de `doc_relacionado.doc_relacionado`, búsquedas por RFC con columnas fijas en `sap_sociedad`/`sap_proveedor`, INSERT a `factura` con lista fija de columnas, UPDATE a PAGADA de filas elegibles y restauración condicionada a `CON COMPLEMENTO`/`PARCIAL CON COMPLEMENTO`. No hay SQL arbitrario ni DDL de cliente.
+- La vista previa crea una confirmación opaca, de un uso y vencimiento corto, ligada a huella de XML, cliente/perfil, acción, alcance del lote y resumen. La confirmación vuelve a validar datos y permisos; reconsulta el estado antes de cada transacción. El INSERT se protege con PK/duplicado y se verifica después; el UPDATE solo afecta filas que sigan `CONTABILIZADO` y verifica `PAGADA` después.
+- Enlaces/relaciones repetidos por UUID se deduplican para mutaciones y conteos globales; cada complemento conserva su propio detalle. En ejecuciones de lote, un UUID aparece una sola vez por transacción y se atribuye a los complementos que lo contienen.
+- Auditoría registra actor, cliente, perfil, moduleId, operación, request/job, conteos, resultado y error estable; nunca XML, credenciales, detalle de driver ni valores fiscales innecesarios. Cualquier resultado remoto ambiguo se marca `INDETERMINADO`, sin reintento ciego.
+
+## 5. API / UX
+
+- `POST /api/v1/clients/:clientId/modules/complementos/preview` recibe `profileId` y archivos P, consulta estado/documento de facturas y UUID/fecha_carga de complementos, y entrega análisis temporal sin guardar XML.
+- `POST /api/v1/clients/:clientId/modules/complementos/insert-missing` requiere capability `complementos:insert-missing`, token de confirmación y alcance individual/lote.
+- `POST /api/v1/clients/:clientId/modules/complementos/mark-paid` requiere capability `complementos:mark-paid`, token de confirmación y alcance individual/lote.
+- `POST /api/v1/clients/:clientId/modules/complementos/remove-prior` requiere la misma capability, token específico de `ELIMINAR_COMPLEMENTO_PREVIO` y alcance individual/lote; los valores manuales de pago se validan y quedan ligados al token de vista previa.
+- Toda escritura usa CSRF existente y cache privada `no-store`; errores redactados y códigos estables.
+- UI Apple Design: selector de cliente/perfil, zona drag-and-drop/clic, resumen por archivo y lote, tabla de UUID/estatus, acciones individual y global, previsualización confirmable, aviso explícito cuando monto desconocido se representa como 0, progreso y resultado post-operación.
+- Soporte no administra conexiones ni ve secretos. Controles por teclado, foco, tema claro/oscuro, móvil/escritorio y `prefers-reduced-motion`.
+
+## 6. Migraciones, pruebas y límites
+
+- Si la lista de capacidades persistidas requiere ampliación, usar una migración aditiva nueva `0011`; conservar 0000–0010 byte por byte. Migrar y ejecutar pruebas exclusivamente contra la base PostgreSQL de pruebas aislada. No modificar `portal_soporte` en PS-012.
+- Parser/mapeo con fixtures sintéticos; integración MySQL sintética para SELECT/INSERT/UPDATE, duplicado/concurrencia/revalidación; integración PostgreSQL aislada para capability deny-by-default; E2E con varios complementos, alcance individual/lote, estados vacíos/error, teclado y accesibilidad.
+- No ejecutar consultas, INSERT/UPDATE ni aplicar migraciones en bases MySQL/PostgreSQL reales de clientes/portal durante desarrollo. No desplegar ni hacer push/merge sin autorización específica.
+- Fuera de alcance: CFDI E/I como entrada, consultas SAP, escritura a tablas distintas de `factura`, XML/archivos persistentes, recuperación automática por correo, reintentos masivos y modificación del módulo RF-1.
+
+## 7. Criterios de aceptación
+
+1. Carga de un CFDI P y de varios en un lote válido, con resultados separados y conteos sin dobles conteos.
+2. UUID existente/faltante y estados `PAGADA`, `CONTABILIZADO`, `CON COMPLEMENTO` y otro valor correctamente clasificados; `CON COMPLEMENTO` no recibe DML.
+3. Alta de faltantes solo en alcance confirmado, como `PAGADA`, con datos extraídos/calculados/vacíos visibles; postlectura confirma filas.
+4. Actualización solo de filas `CONTABILIZADO` a `PAGADA`; `PAGADA` y otros estados no se alteran.
+5. Operación individual y operación en lote; un error por UUID no aborta las demás transacciones.
+6. SUPPORT sin asignación/capacidad recibe 403; revocación se hace efectiva en solicitudes siguientes.
+7. Token vencido/reusado, cliente/perfil cambiado, XML distinto o CSRF inválido no ejecuta DML.
+8. Duplicado/concurrencia, fallo precommit/postcommit y reconciliación se informan sin retry ciego.
+9. Ninguna credencial, XML completo, RFC/UUID innecesario ni stack trace aparece en logs.
+10. Suite pertinente, `format:check`, lint, typecheck, build, secret/dependency checks y revisión del diff reportados con resultado real.

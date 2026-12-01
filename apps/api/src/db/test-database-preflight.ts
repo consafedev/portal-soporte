@@ -597,7 +597,7 @@ export function validarMismaInstanciaBasePrueba(
 }
 
 /**
- * Acepta una base nueva, el estado exacto 0008/0009 pendiente o el esquema completo vacío.
+ * Acepta una base nueva, los estados exactos previos a 0009/0010/0011 o el esquema completo vacío.
  * @param estado Inventario de catálogos y conteos obtenidos en modo read-only.
  * @param hashesEsperados Hashes de migración calculados desde los archivos versionados.
  * @returns Estado vacío, inmediatamente anterior a una migración o ya migrado.
@@ -687,6 +687,7 @@ export function validarEstadoEsquemaBasePrueba(
     estado.filas.invariantes === 1;
   const ledger0008Esperado = coincidenHashesDeMigracion(hashes, hashesEsperados.slice(0, -2));
   const ledger0009Esperado = coincidenHashesDeMigracion(hashes, hashesEsperados.slice(0, -1));
+  const ledger0010Esperado = coincidenHashesDeMigracion(hashes, hashesEsperados.slice(0, -1));
   const esquemaPrevio0008Seguro =
     esquemaBaseVersionadaSinDatosSegura &&
     restriccionesPreviasDestinos0008Actuales &&
@@ -695,7 +696,8 @@ export function validarEstadoEsquemaBasePrueba(
     esquemaBaseVersionadaSinDatosSegura &&
     restriccionesPreviasDestinos0009Actuales &&
     ledger0009Esperado;
-  if (esquemaPrevio0008Seguro || esquemaPrevio0009Seguro) {
+  const esquemaPrevio0011Seguro = esquemaBaseVersionadaSinDatosSegura && ledger0010Esperado;
+  if (esquemaPrevio0008Seguro || esquemaPrevio0009Seguro || esquemaPrevio0011Seguro) {
     return 'migracion-pendiente';
   }
 

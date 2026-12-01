@@ -85,7 +85,6 @@ export function AdministracionPerfilesConexion({
   const [mysqlPort, setMysqlPort] = useState('3306');
   const [sshHostname, setSshHostname] = useState('');
   const [sshPort, setSshPort] = useState('22');
-  const [sshFingerprint, setSshFingerprint] = useState('');
   const [baseDatos, setBaseDatos] = useState('');
   const [credenciales, setCredenciales] = useState<ValoresCredenciales>(CREDENCIALES_VACIAS);
 
@@ -117,7 +116,6 @@ export function AdministracionPerfilesConexion({
     if (siguiente === 'MYSQL_TCP') {
       setSshHostname('');
       setSshPort('22');
-      setSshFingerprint('');
       setCredenciales((actuales) => ({
         ...actuales,
         sshUsername: '',
@@ -127,6 +125,8 @@ export function AdministracionPerfilesConexion({
         sshPassphrase: '',
         sshPassword: '',
       }));
+    } else {
+      setCredenciales((actuales) => ({ ...actuales, tlsCa: '', tlsCert: '', tlsKey: '' }));
     }
   }
 
@@ -147,7 +147,6 @@ export function AdministracionPerfilesConexion({
               gatewaySsh: {
                 hostname: sshHostname.trim(),
                 port: Number(sshPort),
-                fingerprint: sshFingerprint.trim(),
               },
             }
           : {}),
@@ -160,7 +159,6 @@ export function AdministracionPerfilesConexion({
       setMysqlPort('3306');
       setSshHostname('');
       setSshPort('22');
-      setSshFingerprint('');
       setBaseDatos('');
       await cargarPerfiles();
       setMensaje('Perfil de conexión registrado. Las credenciales no se muestran nuevamente.');
@@ -241,9 +239,8 @@ export function AdministracionPerfilesConexion({
         <summary id={`perfiles-${clientId}`}>Conexiones MySQL</summary>
         <div className="contenido-perfiles-conexion">
           <p className="texto-secundario">
-            Registra aquí el destino MySQL que usas en tu cliente. Confirma la identidad del
-            servidor SSH por un canal confiable antes de guardar su huella. Probar conexión ejecuta
-            solo <code>SELECT 1</code>; las credenciales guardadas no se muestran.
+            Registra aquí el destino MySQL que usas en tu cliente. Probar conexión ejecuta solo{' '}
+            <code>SELECT 1</code>; las credenciales guardadas no se muestran.
           </p>
           {!clienteActivo ? (
             <p className="nota-conectividad" role="status">
@@ -346,28 +343,11 @@ export function AdministracionPerfilesConexion({
                     onChange={(evento) => setSshPort(evento.currentTarget.value)}
                   />
                 </div>
-                <div className="campo">
-                  <label htmlFor={`perfil-ssh-fingerprint-${clientId}`}>
-                    Huella SHA-256 del servidor SSH
-                  </label>
-                  <input
-                    id={`perfil-ssh-fingerprint-${clientId}`}
-                    type="text"
-                    autoComplete="off"
-                    maxLength={50}
-                    pattern="^SHA256:[A-Za-z0-9+/]{43}$"
-                    title="Usa SHA256: seguido de 43 caracteres Base64 sin signo igual final."
-                    aria-describedby={`perfil-ssh-fingerprint-ayuda-${clientId}`}
-                    required
-                    value={sshFingerprint}
-                    onChange={(evento) => setSshFingerprint(evento.currentTarget.value)}
-                  />
-                  <span id={`perfil-ssh-fingerprint-ayuda-${clientId}`} className="ayuda-campo">
-                    Obtén la huella de la clave pública del host con{' '}
-                    <code>ssh-keygen -lf clave-publica-host -E sha256</code> y confírmala por un
-                    canal independiente. Formato esperado: SHA256: y 43 caracteres.
-                  </span>
-                </div>
+                <p className="nota-conectividad" role="note">
+                  El portal acepta automáticamente la llave del servidor SSH y conecta MySQL por el
+                  túnel sin TLS adicional, igual que la aplicación de escritorio. El túnel SSH sí
+                  cifra el tráfico; verifica que el host SSH ingresado sea el correcto.
+                </p>
               </>
             ) : null}
             <div className="campo">
@@ -540,39 +520,43 @@ function CamposCredenciales({
           onChange={(evento) => actualizar('mysqlPassword', evento.currentTarget.value)}
         />
       </div>
-      <div className="campo">
-        <label htmlFor={`mysql-ca-${sufijo}`}>CA TLS (opcional)</label>
-        <textarea
-          id={`mysql-ca-${sufijo}`}
-          autoComplete="off"
-          maxLength={16384}
-          rows={3}
-          value={valores.tlsCa}
-          onChange={(evento) => actualizar('tlsCa', evento.currentTarget.value)}
-        />
-      </div>
-      <div className="campo">
-        <label htmlFor={`mysql-cert-${sufijo}`}>Certificado cliente TLS (opcional)</label>
-        <textarea
-          id={`mysql-cert-${sufijo}`}
-          autoComplete="off"
-          maxLength={16384}
-          rows={3}
-          value={valores.tlsCert}
-          onChange={(evento) => actualizar('tlsCert', evento.currentTarget.value)}
-        />
-      </div>
-      <div className="campo">
-        <label htmlFor={`mysql-key-${sufijo}`}>Llave TLS cliente (opcional)</label>
-        <textarea
-          id={`mysql-key-${sufijo}`}
-          autoComplete="off"
-          maxLength={16384}
-          rows={3}
-          value={valores.tlsKey}
-          onChange={(evento) => actualizar('tlsKey', evento.currentTarget.value)}
-        />
-      </div>
+      {tipo === 'MYSQL_TCP' ? (
+        <>
+          <div className="campo">
+            <label htmlFor={`mysql-ca-${sufijo}`}>CA TLS (opcional)</label>
+            <textarea
+              id={`mysql-ca-${sufijo}`}
+              autoComplete="off"
+              maxLength={16384}
+              rows={3}
+              value={valores.tlsCa}
+              onChange={(evento) => actualizar('tlsCa', evento.currentTarget.value)}
+            />
+          </div>
+          <div className="campo">
+            <label htmlFor={`mysql-cert-${sufijo}`}>Certificado cliente TLS (opcional)</label>
+            <textarea
+              id={`mysql-cert-${sufijo}`}
+              autoComplete="off"
+              maxLength={16384}
+              rows={3}
+              value={valores.tlsCert}
+              onChange={(evento) => actualizar('tlsCert', evento.currentTarget.value)}
+            />
+          </div>
+          <div className="campo">
+            <label htmlFor={`mysql-key-${sufijo}`}>Llave TLS cliente (opcional)</label>
+            <textarea
+              id={`mysql-key-${sufijo}`}
+              autoComplete="off"
+              maxLength={16384}
+              rows={3}
+              value={valores.tlsKey}
+              onChange={(evento) => actualizar('tlsKey', evento.currentTarget.value)}
+            />
+          </div>
+        </>
+      ) : null}
       {tipo === 'MYSQL_SSH' ? (
         <>
           <p className="subtitulo-credenciales">Acceso SSH</p>
@@ -704,7 +688,6 @@ function FilaPerfilConexion({
   const [mysqlPort, setMysqlPort] = useState(String(perfil.destinoMySql?.port ?? 3306));
   const [sshHostname, setSshHostname] = useState(perfil.gatewaySsh?.hostname ?? '');
   const [sshPort, setSshPort] = useState(String(perfil.gatewaySsh?.port ?? 22));
-  const [sshFingerprint, setSshFingerprint] = useState(perfil.gatewaySsh?.fingerprint ?? '');
   const [baseDatos, setBaseDatos] = useState(perfil.baseDatos);
   const [nuevasCredenciales, setNuevasCredenciales] =
     useState<ValoresCredenciales>(CREDENCIALES_VACIAS);
@@ -728,7 +711,6 @@ function FilaPerfilConexion({
             gatewaySsh: {
               hostname: sshHostname.trim(),
               port: Number(sshPort),
-              fingerprint: sshFingerprint.trim(),
             },
           }
         : {}),
@@ -874,27 +856,10 @@ function FilaPerfilConexion({
                     onChange={(evento) => setSshPort(evento.currentTarget.value)}
                   />
                 </div>
-                <div className="campo">
-                  <label htmlFor={`editar-ssh-fingerprint-${perfil.id}`}>
-                    Huella SHA-256 del servidor SSH
-                  </label>
-                  <input
-                    id={`editar-ssh-fingerprint-${perfil.id}`}
-                    type="text"
-                    autoComplete="off"
-                    maxLength={50}
-                    pattern="^SHA256:[A-Za-z0-9+/]{43}$"
-                    title="Usa SHA256: seguido de 43 caracteres Base64 sin signo igual final."
-                    aria-describedby={`editar-ssh-fingerprint-ayuda-${perfil.id}`}
-                    required
-                    value={sshFingerprint}
-                    onChange={(evento) => setSshFingerprint(evento.currentTarget.value)}
-                  />
-                  <span id={`editar-ssh-fingerprint-ayuda-${perfil.id}`} className="ayuda-campo">
-                    Confirma la huella de la clave pública del host por un canal independiente.
-                    Formato esperado: SHA256: y 43 caracteres.
-                  </span>
-                </div>
+                <p className="nota-conectividad" role="note">
+                  Se acepta automáticamente la llave SSH y MySQL va por el túnel sin TLS adicional,
+                  como en la aplicación de escritorio. El túnel sí cifra el tráfico.
+                </p>
               </>
             ) : null}
             <div className="campo">
@@ -939,19 +904,19 @@ function FilaPerfilConexion({
   );
 }
 
-/** Valida certificados y prepara secretos temporales para el contrato de alta o reemplazo.
+/** Prepara secretos temporales; los datos TLS solo aplican a conexiones TCP directas.
  * @param valores Campos temporales de la interfaz; no se persisten en el navegador.
  * @param tipo Tipo de perfil MySQL que determina si requiere credenciales SSH.
  * @returns Paquete validado que la API cifra antes de persistir.
- * @throws Error si falta un par TLS o el método SSH seleccionado no está completo.
+ * @throws Error si falta un par TLS directo o el método SSH seleccionado no está completo.
  */
 function construirCredenciales(
   valores: ValoresCredenciales,
   tipo: TipoPerfil,
 ): CredencialesMySqlAdmin {
-  const tieneCertificado = valores.tlsCert.length > 0;
-  const tieneLlaveTls = valores.tlsKey.length > 0;
-  if (tieneCertificado !== tieneLlaveTls) {
+  const tieneCertificado = tipo === 'MYSQL_TCP' && valores.tlsCert.length > 0;
+  const tieneLlaveTls = tipo === 'MYSQL_TCP' && valores.tlsKey.length > 0;
+  if (tipo === 'MYSQL_TCP' && tieneCertificado !== tieneLlaveTls) {
     throw new Error('Agrega juntos el certificado y la llave cliente TLS.');
   }
   let autenticacionSsh: CredencialesMySqlAdmin['ssh'] = undefined;
@@ -982,7 +947,7 @@ function construirCredenciales(
   return {
     mysqlUsername: valores.mysqlUsername,
     mysqlPassword: valores.mysqlPassword,
-    ...(valores.tlsCa.length === 0 && !tieneCertificado
+    ...(tipo === 'MYSQL_SSH' || (valores.tlsCa.length === 0 && !tieneCertificado)
       ? {}
       : {
           tls: {
@@ -1013,7 +978,6 @@ function traducirResultadoPrueba(codigo: string): string {
     MYSQL_CONNECTION_FAILED: 'No fue posible conectar con MySQL.',
     MYSQL_TLS_FAILED: 'No se pudo validar el certificado TLS.',
     SSH_CONNECTION_FAILED: 'No fue posible abrir el túnel SSH autorizado.',
-    SSH_HOST_KEY_REJECTED: 'La huella del servidor SSH no coincide con la autorizada.',
     SECRET_CUSTODY_DISABLED: 'La custodia de credenciales no está configurada.',
     SECRET_CUSTODY_UNAVAILABLE: 'La custodia segura no está disponible.',
     SECRET_PACKAGE_INVALID: 'No fue posible validar el material cifrado.',

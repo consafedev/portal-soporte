@@ -9,6 +9,9 @@ allowBuilds:
   esbuild: true
   ssh2: false
 
+overrides:
+  cross-spawn: 7.1.0
+
 catalog:
   '@types/node': 24.19.2
   '@types/react': 19.3.0

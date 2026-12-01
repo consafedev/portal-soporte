@@ -9,7 +9,7 @@ validar_privilegios_minimos_mysql_fixture() {
   local grants="$1"
   local privilegios_tabla="$2"
   local expresion_uso='^GRANT USAGE ON \*\.\* TO .portal_fixture_app.@.%.$'
-  local expresion_tabla='^GRANT (SELECT|INSERT)(, (SELECT|INSERT))* ON .portal_fixture.\..(sap_sociedad|sap_proveedor|factura). TO .portal_fixture_app.@.%.$'
+  local expresion_tabla='^GRANT (SELECT|INSERT|UPDATE)(, (SELECT|INSERT|UPDATE))* ON .portal_fixture.\..(sap_sociedad|sap_proveedor|factura). TO .portal_fixture_app.@.%.$'
   local cantidad_uso
   local grants_no_permitidos
   local privilegios_actuales
@@ -29,6 +29,7 @@ validar_privilegios_minimos_mysql_fixture() {
   privilegios_esperados="$(printf '%s\n' \
     'portal_fixture.factura:INSERT' \
     'portal_fixture.factura:SELECT' \
+    'portal_fixture.factura:UPDATE' \
     'portal_fixture.sap_proveedor:SELECT' \
     'portal_fixture.sap_sociedad:SELECT' | LC_ALL=C sort)"
 

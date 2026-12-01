@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { RespuestaUsuarioPublico, RolUsuario } from '@portal-soporte/contracts/auth';
 import { cerrarSesion, ErrorApiAuth, obtenerSesion } from '../../lib/auth-api';
+import { listarClientesComplementos } from '../../lib/complementos-api';
 import { ProveedorUsuarioAutenticado } from './auth-user-context';
 
 /** Propiedades de contenido cuya sesión requiere validación remota antes de mostrarse. */
@@ -32,6 +33,7 @@ export function MarcoAutenticado({
   const [usuario, setUsuario] = useState<RespuestaUsuarioPublico | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorSalida, setErrorSalida] = useState<string | null>(null);
+  const [complementosVisible, setComplementosVisible] = useState(false);
 
   /** Consulta el API y publica el resultado solo mientras el marco siga montado. */
   const verificarSesion = useCallback((): (() => void) => {
@@ -65,6 +67,22 @@ export function MarcoAutenticado({
   }, [router]);
 
   useEffect(verificarSesion, [verificarSesion]);
+
+  /** Muestra el módulo solo si el backend confirma lectura para al menos un cliente. */
+  useEffect(() => {
+    let vigente = true;
+    void listarClientesComplementos()
+      .then((clientes) => {
+        if (vigente)
+          setComplementosVisible(clientes.some((cliente) => cliente.estado === 'ACTIVE'));
+      })
+      .catch(() => {
+        if (vigente) setComplementosVisible(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [usuario?.id]);
 
   /**
    * Invalida la sesión en el servidor antes de abandonar las pantallas protegidas.
@@ -153,6 +171,14 @@ export function MarcoAutenticado({
           >
             Insertar Facturas en BD
           </Link>
+          {complementosVisible ? (
+            <Link
+              href="/modules/complementos"
+              aria-current={rutaActual === '/modules/complementos' ? 'page' : undefined}
+            >
+              Complementos
+            </Link>
+          ) : null}
           {usuario.role === 'ADMIN' ? (
             <>
               <Link

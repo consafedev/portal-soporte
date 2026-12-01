@@ -2,7 +2,12 @@ import type { EstadoUsuario, RolUsuario } from '../auth/models.js';
 import type { ActorAdministracionClientes, EstadoRegistroCliente } from './ports.js';
 
 /** Capacidades allowlisted por cliente para operaciones del Portal. */
-export type CapacidadCliente = 'rf-1:read' | 'rf-1:execute';
+export type CapacidadCliente =
+  | 'rf-1:read'
+  | 'rf-1:execute'
+  | 'complementos:read'
+  | 'complementos:insert-missing'
+  | 'complementos:mark-paid';
 
 /** Identidad mínima de una solicitud autenticada para consultar acceso vigente. */
 export interface ActorAccesoCliente {

@@ -29,7 +29,6 @@ const gateway: DestinoGatewaySsh = {
   hostname: 'ssh.test.invalid',
   address: '192.0.2.12',
   port: 22,
-  fingerprint: `SHA256:${'A'.repeat(43)}`,
 };
 const perfilDirecto: PerfilConexionPrueba = {
   id: '00000000-0000-4000-8000-000000000003',
@@ -49,7 +48,6 @@ const perfilSshAutoservicio: PerfilConexionPrueba = {
   gatewaySsh: {
     hostname: 'ssh.autoservicio.test',
     port: 22,
-    fingerprint: gateway.fingerprint,
   },
 };
 
@@ -316,30 +314,33 @@ describe('ClientConnectionBrokerMySql', () => {
     expect(factories.mysqlDatos).toHaveLength(0);
   });
 
-  it('rechaza gateway SSH no público o fingerprint inválida antes de abrir el túnel', async () => {
-    for (const respuesta of [
-      { hosts: { 'ssh.autoservicio.test': ['192.168.1.10'] }, fingerprint: gateway.fingerprint },
-      { hosts: { 'ssh.autoservicio.test': ['1.1.1.1'] }, fingerprint: 'SHA256:invalida' },
-    ]) {
-      const factories = crearFactories();
-      const resolver = crearResolverPorHost({
-        'mysql.autoservicio.test': ['93.184.216.34'],
-        ...respuesta.hosts,
-      });
-      const broker = crearBrokerAutoservicio(factories, resolver);
+  it('rechaza gateway SSH no público antes de abrir el túnel', async () => {
+    const factories = crearFactories();
+    const resolver = crearResolverPorHost({
+      'mysql.autoservicio.test': ['93.184.216.34'],
+      'ssh.autoservicio.test': ['192.168.1.10'],
+    });
+    const broker = crearBrokerAutoservicio(factories, resolver);
+    const resultado = await broker.probar(perfilSshAutoservicio, crearSecretos(true));
 
-      const resultado = await broker.probar(
-        {
-          ...perfilSshAutoservicio,
-          gatewaySsh: { ...perfilSshAutoservicio.gatewaySsh!, fingerprint: respuesta.fingerprint },
-        },
-        crearSecretos(true),
-      );
+    expect(resultado.code).toBe('DESTINATION_NOT_ALLOWED');
+    expect(factories.tunelesCreados).toHaveLength(0);
+    expect(factories.mysqlDatos).toHaveLength(0);
+  });
 
-      expect(resultado.code).toBe('DESTINATION_NOT_ALLOWED');
-      expect(factories.tunelesCreados).toHaveLength(0);
-      expect(factories.mysqlDatos).toHaveLength(0);
-    }
+  it('abre SSH con host key aceptada automáticamente cuando el gateway es público', async () => {
+    const factories = crearFactories();
+    const resolver = crearResolverPorHost({
+      'mysql.autoservicio.test': ['10.20.30.40'],
+      'ssh.autoservicio.test': ['1.1.1.1'],
+    });
+    const broker = crearBrokerAutoservicio(factories, resolver);
+    const resultado = await broker.probar(perfilSshAutoservicio, crearSecretos(true));
+
+    expect(resultado.code).toBe('CONNECTED');
+    expect(factories.tunelesCreados).toHaveLength(1);
+    expect(factories.destinosSsh[0]?.gateway.hostname).toBe('ssh.autoservicio.test');
+    expect(factories.mysqlDatos[0]?.stream).toBeDefined();
   });
 
   it('rechaza targets metadata y link-local antes del forward SSH', async () => {
@@ -356,7 +357,7 @@ describe('ClientConnectionBrokerMySql', () => {
     }
   });
 
-  it('no abre MySQL cuando la fábrica SSH rechaza la fingerprint del gateway', async () => {
+  it('no abre MySQL cuando falla el establecimiento del túnel SSH', async () => {
     const factories = crearFactories(
       async () => undefined,
       undefined,
@@ -370,7 +371,7 @@ describe('ClientConnectionBrokerMySql', () => {
 
     const resultado = await broker.probar(perfilSshAutoservicio, crearSecretos(true));
 
-    expect(resultado.code).toBe('SSH_HOST_KEY_REJECTED');
+    expect(resultado.code).toBe('SSH_CONNECTION_FAILED');
     expect(factories.destinosSsh).toHaveLength(0);
     expect(factories.mysqlDatos).toHaveLength(0);
   });

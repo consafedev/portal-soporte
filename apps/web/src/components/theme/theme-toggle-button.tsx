@@ -58,42 +58,15 @@ export function BotonAlternarTema(): JSX.Element {
       <button
         className="boton-cambiar-tema"
         type="button"
+        role="switch"
+        aria-checked={temaActual === 'dark'}
         data-theme={temaActual}
-        aria-label={`Cambiar a tema ${nombreTemaDestino}`}
-        aria-pressed={temaActual === 'dark'}
+        aria-label="Tema oscuro"
         aria-busy={guardando}
         title={`Cambiar a tema ${nombreTemaDestino}`}
         disabled={loading || guardando}
         onClick={manejarClic}
-      >
-        <svg
-          className="icono-tema icono-tema-sol"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17.07 7.07-1.42-1.42M6.35 6.35 4.93 4.93m14.14 0-1.42 1.42M6.35 17.65l-1.42 1.42" />
-        </svg>
-        <svg
-          className="icono-tema icono-tema-luna"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M20.1 15.2A8.4 8.4 0 0 1 8.8 3.9 8.8 8.8 0 1 0 20.1 15.2Z" />
-        </svg>
-      </button>
+      />
       <span className="texto-solo-lector" aria-live="polite" aria-atomic="true">
         {error}
       </span>

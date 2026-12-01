@@ -22,6 +22,10 @@ import {
 import type { EscritorAuditoriaAuth, RelojAuth } from '../../../../packages/core/src/auth/ports.js';
 import type { ConfiguracionAuth } from '../config.js';
 import { requireAuthenticatedSession, requireRole } from '../auth/authorization.js';
+import {
+  extraerDiagnosticoBaseDatosSeguro,
+  extraerIdentidadErrorSegura,
+} from '../logging/safe-database-error.js';
 import type { ServicioSesion } from '../auth/session-service.js';
 import { ErrorAccesoCliente, ServicioAccesoCliente } from '../clients/client-access-service.js';
 import type { ServicioClientesPortal } from '../clients/client-management-service.js';
@@ -346,7 +350,12 @@ function manejarErrorAcceso(
   }
 
   solicitud.log.error(
-    { requestId: solicitud.id, code: 'CLIENT_ACCESS_ROUTE_FAILURE' },
+    {
+      requestId: solicitud.id,
+      code: 'CLIENT_ACCESS_ROUTE_FAILURE',
+      ...extraerIdentidadErrorSegura(error),
+      ...extraerDiagnosticoBaseDatosSeguro(error),
+    },
     'Fallo controlado de rutas de acceso por cliente.',
   );
   return respuesta.code(500).send({

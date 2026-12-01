@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createConnection as abrirSocket, type Socket } from 'node:net';
 import {
@@ -12,6 +11,7 @@ import type {
   AutenticacionSshPrueba,
   ConexionMySqlPrueba,
   ConexionMySqlTransaccionalRf1,
+  ConexionMySqlTransaccionalComplementos,
   DatosConexionMySql,
   DestinoMySqlPermitido,
   FabricaConexionMySql,
@@ -19,6 +19,7 @@ import type {
   GatewaySshPermitido,
   TunelSshPrueba,
 } from './mysql-connection-broker.js';
+import { esConsultaComplementosPermitida } from './mysql-complementos-operations.js';
 import type { ConsultaFijaRf1 } from './mysql-rf1-catalog.js';
 import {
   esConsultaFacturaRf1Permitida,
@@ -31,7 +32,7 @@ const cargarModuloCommonJs = createRequire(import.meta.url);
 const ssh2 = cargarModuloCommonJs('ssh2') as typeof import('ssh2');
 const { Client, utils } = ssh2;
 
-/** Fábrica real MySQL efímera con validación TLS y raíces CA adicionales opcionales. */
+/** Fábrica MySQL efímera: TLS verificado en TCP y compatibilidad desktop dentro de SSH. */
 export class FabricaConexionMysql2 implements FabricaConexionMySql {
   /** Bundle CA operacional adicional, combinado con raíces Node y CA del perfil. */
   private readonly caAdicional: string | undefined;
@@ -61,11 +62,23 @@ export class FabricaConexionMysql2 implements FabricaConexionMySql {
     return this.conectarInterno(datos, senal);
   }
 
+  /** Abre una conexión que valida consultas fijas de Complementos.
+   * @param datos Conexión de destino fijado; en SSH se omite TLS MySQL según AP-023.
+   * @param senal Señal de cancelación del broker.
+   * @returns Conexión preparada para transacciones por factura.
+   */
+  public async conectarParaComplementos(
+    datos: DatosConexionMySql,
+    senal: AbortSignal,
+  ): Promise<ConexionMySqlTransaccionalComplementos> {
+    return this.conectarInterno(datos, senal);
+  }
+
   /** Construye recursos compartidos y aplica límites de SQL y transacción. */
   private async conectarInterno(
     datos: DatosConexionMySql,
     senal: AbortSignal,
-  ): Promise<ConexionMySqlTransaccionalRf1> {
+  ): Promise<ConexionMySqlTransaccionalRf1 & ConexionMySqlTransaccionalComplementos> {
     const socket =
       datos.stream === undefined ? await abrirSocketTcpFijado(datos, senal) : datos.stream;
     const silenciarErrorTemprano = (): void => undefined;
@@ -113,6 +126,34 @@ export class FabricaConexionMysql2 implements FabricaConexionMySql {
           }
           const [filas] = await conexion!.execute(consulta, [...parametros]);
           return Array.isArray(filas) ? (filas as readonly unknown[]) : [];
+        },
+        /** Ejecuta lecturas fijas de factura/catálogos, INSERT de 33 columnas o UPDATE condicional.
+         * @param consulta SQL fixed allowlisted de Complementos.
+         * @param parametros Valores ligados a placeholders.
+         * @returns Filas consultadas o número de filas afectadas.
+         * @throws Error estable cuando el SQL, aridad o estado transaccional no está permitido.
+         */
+        async ejecutarComplementos(
+          consulta: string,
+          parametros: readonly (string | null)[],
+        ): Promise<{ readonly rows: readonly unknown[]; readonly affectedRows: number }> {
+          const lectura = consulta.startsWith('SELECT ');
+          if (
+            cerrada ||
+            !esConsultaComplementosPermitida(consulta, parametros.length) ||
+            (!lectura && !transaccionActiva)
+          ) {
+            throw new Error('MYSQL_QUERY_NOT_ALLOWED');
+          }
+          const [resultado] = await conexion!.execute(consulta, [...parametros]);
+          if (Array.isArray(resultado)) {
+            return { rows: resultado as readonly unknown[], affectedRows: 0 };
+          }
+          const affectedRows =
+            typeof resultado === 'object' && resultado !== null && 'affectedRows' in resultado
+              ? resultado.affectedRows
+              : 0;
+          return { rows: [], affectedRows: typeof affectedRows === 'number' ? affectedRows : 0 };
         },
         async iniciarTransaccion(): Promise<void> {
           if (cerrada || transaccionActiva) {
@@ -222,7 +263,7 @@ function consultaRf1Permitida(consulta: ConsultaFijaRf1, cantidadParametros: num
   );
 }
 
-/** Fábrica SSH que fija el gateway, verifica su host key y crea solo un forward MySQL. */
+/** Fábrica SSH que fija el gateway y crea solo un forward MySQL; acepta host key bajo AP-023. */
 export class FabricaTunelSsh2 implements FabricaTunelSsh {
   /** Crea el adaptador SSH con un tiempo máximo de handshake acotado. */
   public constructor(private readonly tiempoHandshakeMs: number = 5_000) {
@@ -243,11 +284,7 @@ export class FabricaTunelSsh2 implements FabricaTunelSsh {
     senal: AbortSignal,
   ): Promise<TunelSshPrueba> {
     const configuracion = crearOpcionesConexionSsh(gateway, credencial, this.tiempoHandshakeMs);
-    const cliente = await conectarClienteSsh(
-      configuracion.opciones,
-      configuracion.hostRechazado,
-      senal,
-    );
+    const cliente = await conectarClienteSsh(configuracion, senal);
     const stream = await abrirForwardMySql(cliente, destino, senal);
     let cerrado = false;
     const abortar = (): void => {
@@ -273,12 +310,12 @@ export class FabricaTunelSsh2 implements FabricaTunelSsh {
 }
 
 /**
- * Construye opciones mysql2 con socket preconectado y TLS obligatorio.
+ * Construye opciones mysql2; exige TLS verificado solo en conexión TCP directa.
  *
  * @param datos Destino fijado, credenciales temporales y material TLS del perfil.
  * @param stream Socket TCP fijado o forward SSH previamente validado.
  * @param caAdicional Bundle CA operativo que se combina con las raíces estándar y del perfil.
- * @returns Opciones limitadas de mysql2 con hostname, TLS y SQL múltiple controlados.
+ * @returns Opciones limitadas; el túnel SSH no añade TLS MySQL y TCP directo conserva TLS estricto.
  */
 export function crearOpcionesConexionMysql(
   datos: DatosConexionMySql,
@@ -286,13 +323,16 @@ export function crearOpcionesConexionMysql(
   caAdicional?: string,
 ): ConnectionOptions {
   const ca = combinarAutoridadesCertificadoras(datos.tls.ca, caAdicional);
-  const ssl: NonNullable<ConnectionOptions['ssl']> = {
-    ...datos.tls,
-    ...(ca === undefined ? {} : { ca }),
-    rejectUnauthorized: true,
-    verifyIdentity: true,
-    minVersion: 'TLSv1.2',
-  };
+  const ssl =
+    datos.gateway === undefined
+      ? {
+          ...datos.tls,
+          ...(ca === undefined ? {} : { ca }),
+          rejectUnauthorized: true as const,
+          verifyIdentity: true,
+          minVersion: 'TLSv1.2' as const,
+        }
+      : undefined;
   return {
     host: datos.destino.hostname,
     port: datos.destino.port,
@@ -300,7 +340,7 @@ export function crearOpcionesConexionMysql(
     password: datos.mysqlPassword,
     database: datos.database,
     stream,
-    ssl,
+    ...(ssl === undefined ? {} : { ssl }),
     connectTimeout: datos.timeoutMs,
     multipleStatements: false,
     flags: ['-LOCAL_FILES'],
@@ -327,42 +367,23 @@ function combinarAutoridadesCertificadoras(
   return [...getCACertificates(), caAdicional, ...(caPerfil === undefined ? [] : [caPerfil])];
 }
 
-/** Compara la huella SHA-256 OpenSSH esperada con la llave pública recibida. */
-export function coincideFingerprintSsh(claveHost: Buffer, esperado: string): boolean {
-  if (!/^SHA256:[A-Za-z0-9+/]{43}$/u.test(esperado)) {
-    return false;
-  }
-  const huellaCalculada = createHash('sha256').update(claveHost).digest();
-  const huellaEsperada = Buffer.from(esperado.slice('SHA256:'.length), 'base64');
-  return (
-    huellaCalculada.byteLength === huellaEsperada.byteLength &&
-    timingSafeEqual(huellaCalculada, huellaEsperada)
-  );
-}
-
 /** Crea la configuración SSH sin agente, teclado interactivo ni redirección de agente. */
 function crearOpcionesConexionSsh(
   gateway: GatewaySshPermitido,
   credencial: AutenticacionSshPrueba,
   tiempoHandshakeMs: number,
-): { readonly opciones: ConnectConfig; readonly hostRechazado: () => boolean } {
+): ConnectConfig {
   const autenticacion = crearOpcionesAutenticacionSsh(credencial);
-  let hostRechazado = false;
   return {
-    opciones: {
-      host: gateway.address,
-      port: gateway.port,
-      username: credencial.username,
-      ...autenticacion,
-      hostVerifier: (claveHost: Buffer): boolean => {
-        hostRechazado = !coincideFingerprintSsh(claveHost, gateway.fingerprint);
-        return !hostRechazado;
-      },
-      readyTimeout: tiempoHandshakeMs,
-      keepaliveInterval: 0,
-      tryKeyboard: false,
-    },
-    hostRechazado: () => hostRechazado,
+    host: gateway.address,
+    port: gateway.port,
+    username: credencial.username,
+    ...autenticacion,
+    // AP-023 replica AutoAddPolicy: SSH cifra el túnel, pero no autentica la identidad del host.
+    hostVerifier: () => true,
+    readyTimeout: tiempoHandshakeMs,
+    keepaliveInterval: 0,
+    tryKeyboard: false,
   };
 }
 
@@ -401,7 +422,6 @@ function crearOpcionesClavePrivada(
 /** Espera handshake SSH usando solo eventos y cancelación del broker. */
 function conectarClienteSsh(
   configuracion: ConnectConfig,
-  hostRechazado: () => boolean,
   senal: AbortSignal,
 ): Promise<ClienteSsh2> {
   if (senal.aborted) {
@@ -421,7 +441,7 @@ function conectarClienteSsh(
       resuelto = true;
       finalizar();
       cliente.end();
-      rechazar(new Error(hostRechazado() ? 'SSH_HOST_KEY_REJECTED' : 'SSH_CONNECTION_FAILED'));
+      rechazar(new Error('SSH_CONNECTION_FAILED'));
     };
     const alListo = (): void => {
       if (resuelto) {

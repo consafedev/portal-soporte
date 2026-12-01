@@ -6,6 +6,7 @@ import { LimitadorIntentosPostgres } from '../../apps/api/src/auth/attempt-limit
 import { ServicioAutenticacionCore } from '../../apps/api/src/auth/auth-service.js';
 import { ServicioRecuperacionAuth } from '../../apps/api/src/auth/recovery-service.js';
 import { ServicioSesion } from '../../apps/api/src/auth/session-service.js';
+import { ServicioUsuariosAdmin } from '../../apps/api/src/auth/admin-user-service.js';
 import { cargarConfiguracionAuth } from '../../apps/api/src/config.js';
 import { ServicioPreferenciasUsuario } from '../../packages/core/src/preferences/service.js';
 import { RepositorioPreferenciasUsuarioPostgres } from '../../apps/api/src/preferences/postgres-user-preferences-repository.js';
@@ -46,6 +47,7 @@ const identificadoresSolicitud = crearIdentificadoresSolicitudPrueba();
 const idAdmin = randomUUID();
 const idSupport = randomUUID();
 const idSupportConcurrente = randomUUID();
+const idsSupportCreadosPorPrueba: string[] = [];
 const idCliente = randomUUID();
 const idClienteAjeno = randomUUID();
 const idAmbiente = randomUUID();
@@ -209,6 +211,7 @@ async function prepararFixtures(): Promise<void> {
     repositorioAuth,
     reloj,
   );
+  const usuariosAdmin = new ServicioUsuariosAdmin(repositorioAuth, reloj, hasheador);
   const limitador = new LimitadorIntentosPostgres(base, randomBytes(32));
   const recuperacion = new ServicioRecuperacionAuth({
     repositorio: repositorioAuth,
@@ -234,6 +237,10 @@ async function prepararFixtures(): Promise<void> {
     async abrirInsercionRf1(): Promise<never> {
       throw new Error('RF1_CONNECTOR_NOT_CONFIGURED');
     },
+    /** Impide acceder a destinos externos durante pruebas ajenas al módulo Complementos. */
+    async abrirOperacionesComplementos(): Promise<never> {
+      throw new Error('COMPLEMENTOS_CONNECTOR_NOT_CONFIGURED');
+    },
   };
   const perfiles = new ServicioPerfilesConexion(
     new RepositorioPerfilesConexionPostgres(base),
@@ -257,6 +264,7 @@ async function prepararFixtures(): Promise<void> {
     reloj,
     limitador,
     recuperacion,
+    usuariosAdmin,
     clientes: new ServicioClientesPortal(new PostgresClientRepository(base), reloj),
     perfilesConexion: perfiles,
     accesoClientes: new ServicioAccesoCliente(new PostgresClientAccessRepository(base)),
@@ -347,7 +355,11 @@ async function limpiarFixtures(): Promise<void> {
     .delete(clientSapEnvironments)
     .where(inArray(clientSapEnvironments.id, [idAmbiente, idAmbienteAjeno]));
   await migrador.delete(clients).where(inArray(clients.id, [idCliente, idClienteAjeno]));
-  await migrador.delete(users).where(inArray(users.id, [idAdmin, idSupport, idSupportConcurrente]));
+  await migrador
+    .delete(users)
+    .where(
+      inArray(users.id, [idAdmin, idSupport, idSupportConcurrente, ...idsSupportCreadosPorPrueba]),
+    );
   await migrador.$client.end({ timeout: 5 });
   await exigirBasePrueba().$client.end({ timeout: 5 });
 }
@@ -370,6 +382,19 @@ describe('rutas de acceso por cliente sobre PostgreSQL aislado', () => {
       capacidades: [
         { clientId: idCliente, capabilityId: 'rf-1:read', enabled: false, changedAt: null },
         { clientId: idCliente, capabilityId: 'rf-1:execute', enabled: false, changedAt: null },
+        { clientId: idCliente, capabilityId: 'complementos:read', enabled: false, changedAt: null },
+        {
+          clientId: idCliente,
+          capabilityId: 'complementos:insert-missing',
+          enabled: false,
+          changedAt: null,
+        },
+        {
+          clientId: idCliente,
+          capabilityId: 'complementos:mark-paid',
+          enabled: false,
+          changedAt: null,
+        },
       ],
     });
   });
@@ -390,7 +415,11 @@ describe('rutas de acceso por cliente sobre PostgreSQL aislado', () => {
     const concesion = await exigirAplicacion().inject({
       method: 'PUT',
       url: `/api/v1/admin/clients/${idCliente}/access/users/${idSupport}`,
-      headers: await headersDeEscritura(cookieAdmin ?? ''),
+      headers: {
+        ...(await headersDeEscritura(cookieAdmin ?? '')),
+        'content-type': 'application/json',
+      },
+      payload: {},
     });
     const duplicada = await exigirAplicacion().inject({
       method: 'PUT',
@@ -497,6 +526,51 @@ describe('rutas de acceso por cliente sobre PostgreSQL aislado', () => {
 
     expect(resultado).toEqual([204, 409]);
     expect(filas).toHaveLength(1);
+  });
+
+  it('permite asignar un cliente a una cuenta SUPPORT recién creada por ADMIN', async () => {
+    const usuario = `access_support_new_${sufijo}`;
+    const contrasenaInicial = 'Clave sintética para cuenta recién creada 2026!';
+    const creada = await exigirAplicacion().inject({
+      method: 'POST',
+      url: '/api/v1/admin/users',
+      headers: await headersDeEscritura(cookieAdmin ?? ''),
+      payload: {
+        username: usuario,
+        email: `${usuario}@example.test`,
+        displayName: 'SUPPORT recién creado',
+        role: 'SUPPORT',
+        initialPassword: contrasenaInicial,
+      },
+    });
+    const idUsuario = creada.json<{ user: { id: string } }>().user.id;
+    idsSupportCreadosPorPrueba.push(idUsuario);
+    const asignacion = await exigirAplicacion().inject({
+      method: 'PUT',
+      url: `/api/v1/admin/clients/${idCliente}/access/users/${idUsuario}`,
+      headers: await headersDeEscritura(cookieAdmin ?? ''),
+    });
+    const filaUsuario = await exigirBasePrueba()
+      .select({ status: users.status, emailVerifiedAt: users.emailVerifiedAt })
+      .from(users)
+      .where(eq(users.id, idUsuario))
+      .limit(1);
+    const filaAsignacion = await exigirBasePrueba()
+      .select({ id: clientUserAssignments.id })
+      .from(clientUserAssignments)
+      .where(
+        and(
+          eq(clientUserAssignments.clientId, idCliente),
+          eq(clientUserAssignments.userId, idUsuario),
+          sql`${clientUserAssignments.revokedAt} IS NULL`,
+        ),
+      );
+
+    expect(creada.statusCode).toBe(201);
+    expect(filaUsuario).toEqual([{ status: 'ACTIVE', emailVerifiedAt: null }]);
+    expect(asignacion.statusCode).toBe(204);
+    expect(filaAsignacion).toHaveLength(1);
+    expect(asignacion.body).not.toContain(contrasenaInicial);
   });
 
   it('SUPPORT recibe 403 en administración y ante recursos de otro cliente', async () => {

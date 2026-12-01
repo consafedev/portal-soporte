@@ -11,8 +11,6 @@ import {
 } from '../../packages/connectors/src/network-destination-policy.js';
 
 const endpoint = { hostname: 'mysql.example.test', port: 3306 } as const;
-const fingerprintValida = `SHA256:${'A'.repeat(43)}`;
-
 describe('contratos de endpoint de conexión', () => {
   it('acepta DNS ASCII y literales IPv4/IPv6 sin admitir sintaxis de URL', () => {
     expect(
@@ -32,19 +30,18 @@ describe('contratos de endpoint de conexión', () => {
     );
   });
 
-  it('exige fingerprint SHA-256 para los gateways SSH', () => {
+  it('acepta gateway SSH sin solicitar datos de host key', () => {
     expect(
       Value.Check(gatewaySshConexionAdminSchema, {
         hostname: 'ssh.example.test',
         port: 22,
-        fingerprint: fingerprintValida,
       }),
     ).toBe(true);
     expect(
       Value.Check(gatewaySshConexionAdminSchema, {
         hostname: 'ssh.example.test',
         port: 22,
-        fingerprint: 'MD5:aa:bb',
+        fingerprint: 'huella legacy no admitida en nuevas solicitudes',
       }),
     ).toBe(false);
   });
@@ -213,26 +210,17 @@ describe('PoliticaDireccionesDestino', () => {
     await expect(
       politica.fijarGatewaySsh(
         { hostname: 'ssh.example.test', port: 22 },
-        fingerprintValida,
         new AbortController().signal,
       ),
     ).resolves.toMatchObject({ address: '1.1.1.1' });
   });
 
-  it('exige fingerprint SHA-256 SSH en formato OpenSSH y valida el gateway como público', async () => {
+  it('valida el gateway SSH como destino público sin pedir fingerprint', async () => {
     const { politica, resolver } = crearPolitica(['10.0.0.1']);
 
     await expect(
       politica.fijarGatewaySsh(
         { hostname: 'ssh.example.test', port: 22 },
-        'MD5:aa:bb',
-        new AbortController().signal,
-      ),
-    ).rejects.toMatchObject({ code: 'DESTINATION_INVALID' });
-    await expect(
-      politica.fijarGatewaySsh(
-        { hostname: 'ssh.example.test', port: 22 },
-        fingerprintValida,
         new AbortController().signal,
       ),
     ).rejects.toMatchObject({ code: 'DESTINATION_UNSAFE' });

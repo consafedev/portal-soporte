@@ -612,7 +612,7 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
     animations: 'disabled',
     fullPage: true,
   });
-  await page.getByRole('button', { name: 'Cambiar a tema oscuro' }).click();
+  await page.getByRole('switch', { name: 'Tema oscuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({

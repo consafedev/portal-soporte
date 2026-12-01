@@ -132,7 +132,15 @@ export class PostgresClientAccessRepository implements RepositorioAccesoCliente 
       .where(eq(clientCapabilities.clientId, clientId));
     const porId = new Map(filas.map((fila) => [fila.capabilityId, fila]));
 
-    return (['rf-1:read', 'rf-1:execute'] as const).map((capabilityId) => {
+    return (
+      [
+        'rf-1:read',
+        'rf-1:execute',
+        'complementos:read',
+        'complementos:insert-missing',
+        'complementos:mark-paid',
+      ] as const
+    ).map((capabilityId) => {
       const fila = porId.get(capabilityId);
       return {
         clientId,

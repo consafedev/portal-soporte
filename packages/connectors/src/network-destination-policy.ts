@@ -51,7 +51,6 @@ export interface OpcionesPoliticaDireccionesDestino {
 
 const TIEMPO_MAXIMO_DNS_MS = 5_000;
 const MAXIMO_DIRECCIONES_DNS = 16;
-const PATRON_FINGERPRINT_SHA256 = /^SHA256:[A-Za-z0-9+/]{43}$/u;
 
 /** Normaliza un endpoint administrativo sin resolver DNS ni abrir conexiones.
  * @param endpoint Hostname/IP y puerto introducidos por ADMIN.
@@ -65,23 +64,16 @@ export function normalizarEndpointConexionAdmin(
   return normalizarEndpoint(endpoint);
 }
 
-/** Normaliza un gateway SSH y exige la fingerprint que autentica su identidad.
- * @param gateway Hostname, puerto y fingerprint configurados por ADMIN.
+/** Normaliza un gateway SSH; la huella opcional legacy se ignora bajo AP-023.
+ * @param gateway Hostname y puerto configurados por ADMIN.
  * @returns Gateway SSH canónico, sin resolver DNS ni abrir conexiones.
- * @throws ErrorPoliticaDestino si el endpoint o la fingerprint no son válidos.
+ * @throws ErrorPoliticaDestino si el endpoint no es válido.
  * @effects No consulta DNS ni realiza operaciones de red.
  */
 export function normalizarGatewaySshConexionAdmin(
   gateway: GatewaySshConexionAdmin,
 ): GatewaySshConexionAdmin {
-  const endpoint = normalizarEndpoint(gateway);
-  if (
-    typeof gateway.fingerprint !== 'string' ||
-    !PATRON_FINGERPRINT_SHA256.test(gateway.fingerprint)
-  ) {
-    throw new ErrorPoliticaDestino('DESTINATION_INVALID');
-  }
-  return { ...endpoint, fingerprint: gateway.fingerprint };
+  return normalizarEndpoint(gateway);
 }
 
 /** Valida destinos MySQL directos, gateways SSH y targets protegidos por un túnel. */
@@ -115,15 +107,11 @@ export class PoliticaDireccionesDestino {
     return this.fijarEndpoint(endpoint, senal, 'PUBLIC');
   }
 
-  /** Valida el pin SSH y fija un gateway que resuelva exclusivamente a IP pública. */
+  /** Fija un gateway SSH que resuelva exclusivamente a IP pública. */
   public fijarGatewaySsh(
     endpoint: EndpointConexionAdmin,
-    huella: string,
     senal: AbortSignal,
   ): Promise<DireccionConexionFijada> {
-    if (!PATRON_FINGERPRINT_SHA256.test(huella)) {
-      return Promise.reject(new ErrorPoliticaDestino('DESTINATION_INVALID'));
-    }
     return this.fijarEndpoint(endpoint, senal, 'PUBLIC');
   }
 

@@ -86,7 +86,7 @@ async function comprobarMigracionAditiva(): Promise<void> {
     "SELECT to_regclass('public.client_user_assignments') IS NOT NULL AS existe",
   );
 
-  expect(versiones.rows).toEqual([{ cantidad: 11 }]);
+  expect(versiones.rows).toEqual([{ cantidad: 13 }]);
   expect(tablas.rows.map((fila) => fila.nombre)).toEqual(
     [
       'audit_events',
@@ -150,7 +150,9 @@ async function comprobarCapacidadesPorDefecto(): Promise<void> {
   const ids = await crearIdentidadesSinteticas();
   await base.query(
     `INSERT INTO portal.client_capabilities (client_id, capability_id, changed_by_user_id)
-     VALUES ($1, 'rf-1:read', $2), ($1, 'rf-1:execute', $2)`,
+     VALUES ($1, 'rf-1:read', $2), ($1, 'rf-1:execute', $2),
+            ($1, 'complementos:read', $2), ($1, 'complementos:insert-missing', $2),
+            ($1, 'complementos:mark-paid', $2)`,
     [ids.clientId, ids.adminId],
   );
   const capacidades = await base.query<{ capability_id: string; enabled: boolean }>(
@@ -160,6 +162,9 @@ async function comprobarCapacidadesPorDefecto(): Promise<void> {
   );
 
   expect(capacidades.rows).toEqual([
+    { capability_id: 'complementos:insert-missing', enabled: false },
+    { capability_id: 'complementos:mark-paid', enabled: false },
+    { capability_id: 'complementos:read', enabled: false },
     { capability_id: 'rf-1:execute', enabled: false },
     { capability_id: 'rf-1:read', enabled: false },
   ]);

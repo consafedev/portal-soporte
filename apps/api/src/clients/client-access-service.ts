@@ -176,7 +176,13 @@ function validarUuid(valor: string): void {
 
 /** Valida en runtime los identificadores allowlisted de capacidad. */
 function validarCapacidad(valor: string): asserts valor is CapacidadCliente {
-  if (valor !== 'rf-1:read' && valor !== 'rf-1:execute') {
+  if (
+    valor !== 'rf-1:read' &&
+    valor !== 'rf-1:execute' &&
+    valor !== 'complementos:read' &&
+    valor !== 'complementos:insert-missing' &&
+    valor !== 'complementos:mark-paid'
+  ) {
     throw new ErrorAccesoCliente('CAPABILITY_UNKNOWN', 400);
   }
 }

@@ -130,7 +130,7 @@ async function comprobarMigracionDestinosYRestricciones(): Promise<void> {
     'gateway_fingerprint',
   );
   expect(definiciones.get('client_connection_profiles_complete_endpoint_check')).toContain(
-    'gateway_fingerprint IS NOT NULL',
+    'gateway_fingerprint IS NULL OR',
   );
   expect(definiciones.get('client_connection_profiles_complete_endpoint_check')).toContain(
     'destination_port IS NOT NULL',
@@ -226,6 +226,15 @@ async function comprobarMigracionDestinosYRestricciones(): Promise<void> {
         'gateway_ssh',
       );
 
+      await insertarPerfil(
+        'MYSQL_SSH',
+        `Perfil SSH sin huella ${sufijo}`,
+        { hostname: '127.0.0.1', port: 3306 },
+        { hostname: 'ssh.example.test', port: 22, fingerprint: null },
+        'destino_ssh_sin_huella',
+        'gateway_ssh_sin_huella',
+      );
+
       await esperarRechazoCheck(() =>
         insertarPerfil(
           'MYSQL_TCP',
@@ -238,16 +247,6 @@ async function comprobarMigracionDestinosYRestricciones(): Promise<void> {
           },
           'destino_con_gateway',
           'gateway_indebido',
-        ),
-      );
-      await esperarRechazoCheck(() =>
-        insertarPerfil(
-          'MYSQL_SSH',
-          `Fingerprint ausente ${sufijo}`,
-          { hostname: '127.0.0.1', port: 3306 },
-          { hostname: 'ssh.example.test', port: 22, fingerprint: null },
-          'destino_sin_huella',
-          'gateway_sin_huella',
         ),
       );
       await esperarRechazoCheck(() =>

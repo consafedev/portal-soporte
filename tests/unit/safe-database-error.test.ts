@@ -67,6 +67,23 @@ describe('diagnóstico seguro de errores PostgreSQL', () => {
     expect(JSON.stringify(diagnostico)).not.toContain('destination_hostname');
   });
 
+  it('permite diagnosticar tablas de asignación sin propagar mensajes de base de datos', () => {
+    const error = Object.assign(new Error('detalle privado sintético'), {
+      code: '23503',
+      table_name: 'client_user_assignments',
+      query: 'INSERT INTO portal.client_user_assignments (client_id, user_id) VALUES ($1, $2)',
+    });
+
+    const diagnostico = extraerDiagnosticoBaseDatosSeguro(error);
+
+    expect(diagnostico).toEqual({
+      databaseCode: '23503',
+      databaseTable: 'client_user_assignments',
+      databaseOperation: 'INSERT',
+    });
+    expect(JSON.stringify(diagnostico)).not.toContain('privado');
+  });
+
   it('registra solo tipo y código estructurado de un error, nunca su mensaje', () => {
     const error = Object.assign(
       new Error('password=hunter2 host=cliente.example SELECT * FROM factura'),

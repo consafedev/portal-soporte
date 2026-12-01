@@ -11,3 +11,6 @@ pnpm-lock.yaml
 docs/
 .agents/skills/
 apps/api/drizzle/**/*.sql
+
+# Local-only historical scratch data
+.superpowers/
