@@ -3498,3 +3498,13 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Secretlint y revisión de nombres de archivos staged no detectaron secretos ni llaves; .env.infra-001.local sigue ignorado.
 - git diff --cached --check señaló espacios finales en líneas agregadas de entradas/documentos previos de trabajo local. Se preservaron sin reescritura porque WORKLOG.md es append-only. No afecta los checks de CI configurados.
 - Estado: EN_CURSO. Siguiente paso: commit trazable; avanzar local main por fast-forward; push a GitHub main; confirmar el SHA remoto y revisar el workflow publicado si el estado resulta accesible sin conectores.
+
+### [2026-12-01T17:10:38-06:00] PS-020 - Codex - PUBLICACION Y ESTADO DE CI
+- Rama/commit publicado: main / 4f85ee2fba02ec5d97f666f40dc8f8b777c7ed3 (chore(portal): PS-020 homologar el árbol local). git ls-remote origin refs/heads/main y git rev-parse main devolvieron el mismo SHA; git status --short vacío después del push.
+- Actions run 46766612623 (https://github.com/consafedev/portal-soporte/actions/runs/46766612623) terminó ailure. Fallaron Ejecutar pruebas de integración en PostgreSQL aislado y Ejecutar conectividad MySQL TLS/SSH contra servicios desechables. La consulta de checks confirmó ambas etapas; la descarga de logs respondió HTTP 403 Must have admin rights to Repository, así que la causa raíz no se pudo confirmar y no se inventa.
+- Validaciones locales previas a publicar: verify:skills, format:check, lint, 501/501 unitarias, typecheck, builds API/Web, Secretlint, auditoría de dependencias productivas y check:dependencies:ci PASS. NO EJECUTADO local: integración PostgreSQL/E2E por ausencia de initdb.exe; fixture MySQL/SSH por ausencia de Docker Engine.
+- README neutral profesional reemplazó al anterior; no contiene referencias a IA. La configuración inspeccionada ejecuta CI pero no despliega automáticamente; no se añadió CD ni se tocó producción. La viabilidad requiere controles de rama y ambiente productivo, secretos acotados y un runner con conectividad privada; la configuración remota de protección no se pudo verificar.
+- Próximo paso: obtener logs del run con un usuario administrador del repositorio, diagnosticar y corregir los fallos de CI antes de considerar PS-020 HECHO.
+- Riesgos/decisiones: el commit local completo autorizado quedó publicado por fast-forward en main; el estado CI está fallido, no aprobado. Sin cambios en datos ni infraestructura productiva.
+- UI/UX: no aplica.
+- Estado: EN_CURSO.
