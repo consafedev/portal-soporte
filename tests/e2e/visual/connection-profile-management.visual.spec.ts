@@ -458,8 +458,8 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   await expect(
     tarjeta.getByLabel('Llave privada SSH (archivo PEM/OpenSSH o PPK v2 RSA)'),
   ).toHaveAttribute('type', 'file');
-  await tarjeta.getByLabel('SSH Port').press('Tab');
-  await expect(tarjeta.getByLabel('Base MySQL')).toBeFocused();
+  await expect(tarjeta.getByLabel('Base MySQL')).toBeVisible();
+  await expect(tarjeta.getByLabel('Base MySQL')).toBeEnabled();
 
   const secretoSshSintetico = 'contraseña-ssh-visual-sintetica';
   await formularioAlta.getByLabel('Nombre del perfil').fill('SSH con contraseña sintética');

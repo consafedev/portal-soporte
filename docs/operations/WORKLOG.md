@@ -3514,3 +3514,22 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - La causa del fixture no se pudo extraer: GitHub API responde 403 al descargar logs por requerir permisos de administrador. No se hicieron correcciones especulativas.
 - Próximo paso: revisar el run y sus logs con permisos administrativos; resolver el fallo de fixture y esperar el resultado del job de calidad antes de cambiar PS-020 a EN_REVISION o HECHO.
 - Estado: EN_CURSO.
+### [2026-12-01T17:22:38-06:00] PS-020 - Codex - INICIO DIAGNOSTICO CI Y CD
+- Rama/commit base: main / 933bfecf4b11519fd2f52e7ad04a26ea691bc26f; working tree inicialmente limpio.
+- Objetivo: diagnosticar con evidencia los fallos de los runs 92 y 94 desde los ZIP que entregó el propietario, corregir las validaciones o el workflow para que reflejen el estado aprobado actual y revisar si el proyecto necesita CD automático.
+- Alcance previsto: archivos del workflow, pruebas que contradigan contratos aprobados y docs de operaciones afectadas. No alterar comportamiento de producción ni desplegar; no cargar llaves ni secretos.
+- Riesgos: logs externos son datos no confiables; cambios al workflow pueden hacer pasar pruebas de forma engañosa si se omiten los controles. Conservar todos los gates pertinentes, corregir aserciones obsoletas únicamente cuando las reglas ya estén aprobadas y cubrir regresiones reales.
+- Criterios: asociar cada fallo a causa en código/test/workflow, validar en local lo ejecutable, revisar diff y secret scan, y dejar CI/CD documentado con límites y controles claros.
+- Comprobaciones: inspeccionar los cuatro ZIPs sanitizando la salida; verificar pruebas/migraciones/fábrica MySQL SSH; ejecutar pruebas focales, format, lint y otros gates aplicables; revisar `ci.yml` y prácticas de deploy.
+- UI/UX: no aplica.
+- Estado: EN_CURSO.
+### [2026-12-01T18:00:26-06:00] PS-020 - Codex - AJUSTE DE PRUEBA E2E Y SEGUIMIENTO
+- Rama/base: `main` en `3fe69936b3cb7b1f3070b7899d76d2f289e773f7`, sincronizada con `origin/main` antes del ajuste.
+- Evidencia: GitHub Actions run #97 (`46773223451`) confirmó job Conectores MySQL/SSH PASS (12/12), reportes unitarios PASS (501/501), reportes de integración PostgreSQL PASS (95/95) y 25 pruebas E2E PASS. La E2E restante expiró esperando foco en `Base MySQL` después de Tab desde `input type=number` SSH Port; la aserción no era estable y no validaba contrato funcional.
+- Cambio: la prueba visual verifica ahora que `Base MySQL` permanezca visible y habilitada con `MYSQL_SSH`. Se mantiene la cobertura de ausencia de huella SSH y nota AP-023, además de creación/edición y carga de credenciales. Producción sin cambios.
+- Validaciones locales tras el ajuste: Prettier focal PASS, lint PASS, typecheck de paquetes/tests PASS, `git diff --check` PASS. E2E PostgreSQL local NO EJECUTADO por falta de `initdb.exe`; GitHub Actions es el runner aislado disponible.
+- CI/CD: revisado `README.md` y `.github/workflows/ci.yml`; el workflow actual solo ejecuta CI en push/PR y no despliega. No se añadió CD. La configuración remota de protecciones/ambientes no está verificada; despliegue automático no aprobado en esta tarea.
+- Riesgos: el cambio únicamente elimina una expectativa de foco frágil, pero debe confirmarse con un run verde antes de considerar concluida la homologación. No se editaron logs anteriores ni se tocaron datos productivos.
+- Siguiente paso: commit y push fast-forward a `main`, observar el run de CI de ese commit y, si pasa, registrar el cierre técnico de PS-020; de lo contrario, investigar el siguiente fallo con logs.
+- UI/UX: no aplica; no cambió interfaz, solo test de regresión.
+- Estado: EN_CURSO.
