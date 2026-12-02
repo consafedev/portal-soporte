@@ -3543,3 +3543,13 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Siguiente paso: revisión de diff/secretos, commit y push fast-forward a `main`, luego leer el run nuevo y registrar su estado real.
 - UI/UX: no aplica; únicamente se acotó un selector de prueba.
 - Estado: EN_CURSO.
+### [2026-12-01T18:19:13-06:00] PS-020 - Codex - ENTREGA A REVISION
+- Rama/commit: `main` / `da5964abfc4aacf9b90be8cf43e2de76fd32ada5`, publicado; `origin/main` confirmó el mismo SHA y el árbol quedó limpio tras el push.
+- Evidencia CI: run #99 (`46777160791`) del commit publicado, concluido `success`. Jobs `Calidad y seguridad básica` y `Conectores MySQL y SSH con fixture sintético` ambos SUCCESS. El cambio acota las aserciones de `Base MySQL` a `formularioAlta`; el error anterior era una violación de strict mode por dos controles con la misma etiqueta en una tarjeta que contenía alta y edición.
+- Validaciones locales: Playwright visual focal 1/1 PASS; lint PASS; Prettier focal PASS; Secretlint PASS; `git diff --cached --check` PASS.
+- CI/CD: CI existente conserva ejecución en PR y push a `main`; se verificó el run completo verde. CD a producción no se habilitó: faltan verificación de protección de rama/entorno remoto, runner con acceso privado, secretos acotados, publicación de artefactos, serialización, migraciones, comprobación de salud y rollback; tampoco se autorizó despliegue en esta tarea.
+- Producción: sin despliegues ni cambios de datos/infraestructura.
+- Riesgo residual: el CI exitoso demuestra los gates configurados, no disponibilidad de producción ni controles remotos de merge/deploy que no se inspeccionaron.
+- Próximo paso: revisión del propietario de README, diagnóstico de CI y evaluación CI/CD; mantener CI obligatorio para merge y diseñar el gate de producción por separado antes de activar automatización.
+- UI/UX: no aplica.
+- Estado: EN_REVISION.
