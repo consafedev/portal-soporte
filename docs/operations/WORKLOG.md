@@ -3533,3 +3533,13 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Siguiente paso: commit y push fast-forward a `main`, observar el run de CI de ese commit y, si pasa, registrar el cierre técnico de PS-020; de lo contrario, investigar el siguiente fallo con logs.
 - UI/UX: no aplica; no cambió interfaz, solo test de regresión.
 - Estado: EN_CURSO.
+### [2026-12-01T18:11:29-06:00] PS-020 - Codex - CORRECCION SELECTOR E2E SEGUN RUN 98
+- Rama/base: `main` / `bf2b1f5ac96137ed7f06a2971e1f5ad673205429`, limpio y sincronizado con `origin/main` antes del cambio.
+- Evidencia: GitHub Actions run #98 (`46775227849`), job de calidad `143098815266`. 501 pruebas unitarias, 95 de integración PostgreSQL, 25 E2E y 12 de fixture MySQL/SSH pasaron; una E2E visual falló en `getByLabel('Base MySQL')` porque la tarjeta contuvo dos coincidencias, una en alta y otra en edición. Es un selector ambiguo, no una falla funcional del formulario.
+- Cambio: limitar las dos aserciones de visibilidad/habilitación a `formularioAlta`, preservando la revisión del comportamiento de SSH dentro del formulario de creación.
+- Validaciones: Prettier focal PASS. Playwright visual focal PASS (1/1); la configuración visual emitió avisos `ECONNREFUSED` de rutas proxied no usadas por este escenario, sin afectar la prueba. CI completo nuevo: PENDIENTE.
+- CI/CD: sin cambios al workflow ni despliegues. El plan actual sigue siendo CI por PR/push; un CD requiere verificar protecciones de rama, GitHub Environment, runner/red privada, secretos mínimos, artefacto inmutable, serialización, migración y rollback antes de activarlo.
+- Riesgos: no se deben dar por superados los checks del workflow hasta que el run del commit de esta corrección termine verde. Sin acceso a producción ni cambios en datos de clientes.
+- Siguiente paso: revisión de diff/secretos, commit y push fast-forward a `main`, luego leer el run nuevo y registrar su estado real.
+- UI/UX: no aplica; únicamente se acotó un selector de prueba.
+- Estado: EN_CURSO.
