@@ -3836,3 +3836,15 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: publicar el commit en `main`, esperar CI completo y sólo entonces desplegar API con rollback conservado.
 - UI/UX: no aplica.
 - Estado: EN_CURSO.
+
+
+### [2026-12-07T23:43:43-06:00] PS-023 - Codex - DESPLIEGUE API; PRUEBA FUNCIONAL PENDIENTE
+- Rama/commit: main / 6572dfd5e2aa504459795297358282dc506bf77a; CI #111 success.
+- Objetivo y alcance: activar el conversor PPK v3 RSA y validar el perfil Arca con SELECT 1. Se construyo el artefacto Linux fuera del EC2, se verifico SHA-256 local/remoto, y se actualizo unicamente portal-soporte-api.service.
+- Build: Node 24.22.3; compilacion connectors/API y Next PASS; manifest confirma proxy a 127.0.0.1:18841. SHA-256 5b2a0b78ec8e13003cf8231fe56d0c86067d008c71e04637b9805fd41b396947; 198326628 bytes.
+- Activacion: release API /opt/portal-soporte/releases/6572dfd5e2aa504459795297358282dc506bf77a. Respaldo del drop-in previo /var/backups/portal-soporte/ps023-6572dfd5-api-fix-20261208T053930Z; release anterior conservado.
+- Smoke PASS: CSRF local y publico 200; API, Web y Zammad active; NRestarts=0 y ExecMainStatus=0; listeners 18840/18841 en loopback. No se reinicio Web ni se tocaron Zammad, Cloudflare, PostgreSQL o datos de Arca.
+- Sesion Portal: el reinicio del API termino la sesion previa. Se solicito al propietario inicio de sesion manual para completar Probar conexion del perfil Arca. La consulta SELECT 1 sigue pendiente; no se confirmo aun la conectividad del cliente.
+- Proximo paso: tras el login manual, probar Arca con SELECT 1 y confirmar resultado. Mantener EN_CURSO hasta esa evidencia.
+- UI/UX: no aplica.
+- Estado: EN_CURSO.
