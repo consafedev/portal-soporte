@@ -3693,3 +3693,14 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: cerrar verificación local, desplegar exclusivamente el API Portal, luego entregar el navegador para que el propietario reingrese secretos y guarde perfil SSH; probar `SELECT 1` y preview de Complementos en solo lectura.
 - UI/UX: no aplica.
 - Estado: EN_CURSO.
+
+### [2026-12-07T20:11:23-06:00] PS-023 - Codex - FIX SSH DESPLEGADO; REINTENTO PENDIENTE
+- Rama/commits: `main` / `608e068072b1826f57be5f7a71ca6df7c9b4b7ed` (corrección) y `c27ed13706f8fbcab2dbedfb0b6bad085e6d3b84` (actualización de `cross-spawn` para CI).
+- Despliegue autorizado: release API `/opt/portal-soporte/releases/c27ed13706f8fbcab2dbedfb0b6bad085e6d3b84`; el servicio API se reinició desde ese release. `portal-soporte-api` activo, `NRestarts=0`, `ExecMainStatus=0`; API CSRF 200, web `/login` 200, listeners loopback 18841/18840. Zammad, worker, websocket, Elasticsearch, PostgreSQL y Cloudflare Tunnel permanecieron activos. Sin cambios de configuración/datos Zammad, base Arca, túnel o perfil TCP.
+- Rollback: se conserva el release anterior y captura de unidad en `/var/backups/portal-soporte/ps023-arca-ssh-save-20261208/`. No se borró ningún backup ni release.
+- CI: GitHub Actions run `47967200953` verde en calidad/seguridad e integración MySQL/SSH. Validaciones locales reportadas en entradas previas: 502 pruebas, typecheck, build, lint focal, revisión de dependencias y secret scan PASS.
+- Limitación operativa: la alta original falló antes de este despliegue y el navegador limpió los campos sensibles. El perfil nuevo no se ha guardado aún; usuario debe volver a seleccionar PEM e ingresar sus credenciales MySQL. La corrección elimina el rollback por fingerprint nulo; no demuestra autenticación SSH/MySQL hasta guardar y probar el perfil.
+- Seguridad: no se accedió al contenido de la llave ni se registraron contraseñas. Se preserva Arca TCP existente y no se ejecutaron escrituras en base cliente.
+- Próximo paso: entregar navegador al propietario para reseleccionar PEM, ingresar credenciales y guardar; después comprobar alta, `SELECT 1` y vista previa de Complementos solo lectura.
+- UI/UX: no aplica.
+- Estado: EN_CURSO; pendiente reintento autorizado del propietario.
