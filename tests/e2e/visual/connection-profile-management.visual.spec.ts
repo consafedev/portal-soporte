@@ -456,7 +456,7 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   await expect(tarjeta.getByRole('note')).toContainText('acepta automáticamente');
   await expect(tarjeta.getByLabel('Método de autenticación SSH')).toBeVisible();
   await expect(
-    tarjeta.getByLabel('Llave privada SSH (archivo PEM/OpenSSH o PPK v2 RSA)'),
+    tarjeta.getByLabel('Llave privada SSH (archivo PEM/OpenSSH o PPK v2/v3 RSA)'),
   ).toHaveAttribute('type', 'file');
   await expect(formularioAlta.getByLabel('Base MySQL')).toBeVisible();
   await expect(formularioAlta.getByLabel('Base MySQL')).toBeEnabled();

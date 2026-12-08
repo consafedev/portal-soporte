@@ -3768,3 +3768,13 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Documentación de operación actualizada para registrar el paquete instalado y que el código aún no está desplegado.
 - Próximo paso: publicar el commit local en `main`, dejar que CI ejecute sus gates y desplegar un artefacto Linux construido fuera del EC2 solo si CI concluye verde; preservar los releases actuales para rollback y reiniciar únicamente API/Web del Portal.
 - Estado: EN_CURSO; paquete instalado, activación del código pendiente.
+
+### [2026-12-07T21:50:34-06:00] PS-023 - Codex - CORRECCIÓN SELECTOR E2E DE ETIQUETA
+- Rama/commit base: `main` / `9ae6abe`; CI run #107 (`9ae6abe7885e0e9725d774e70036291cdf1fd109`) finalizó con un job fallido.
+- Evidencia del job: el fixture de conectores MySQL/SSH sintético pasó; 25 de 26 pruebas E2E pasaron. El único fallo fue `tests/e2e/visual/connection-profile-management.visual.spec.ts`: el locator aún buscaba `Llave privada SSH (archivo PEM/OpenSSH o PPK v2 RSA)`, mientras la etiqueta accesible vigente ya dice `Llave privada SSH (archivo PEM/OpenSSH o PPK v2/v3 RSA)`. No es un fallo de autenticación ni del conversor.
+- Cambio acotado: actualizar ese locator para reflejar la etiqueta pública actual. Sin cambios a producción, configuración o datos; llave PPK real no leída ni usada.
+- Validaciones: CI #107 reportó conectores sintéticos PASS y 25/26 E2E PASS; el fallo identificado es este selector. Suite local: NO EJECUTADA; se publicará el ajuste para que el workflow vuelva a validar el commit. `git diff --check`: PASS.
+- Riesgo: hasta que el CI completo quede verde, no activar el cambio en producción.
+- Próximo paso: revisar diff, commit/push de la corrección mediante Git Bash, esperar gates completos; si pasan, construir release Linux fuera del EC2, activar únicamente API/Web del Portal con respaldo y rollback, y hacer smoke read-only. Después, solicitar al propietario probar la llave y la vista previa.
+- UI/UX: no aplica; solo se sincronizó un selector de prueba con el texto accesible ya aprobado.
+- Estado: EN_CURSO.
