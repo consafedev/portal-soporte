@@ -243,6 +243,12 @@ Las unidades API y Web apuntan al release mediante drop-ins propios, conservando
 
 Smoke posterior: API CSRF, Web `/login` y proxy same-origin respondieron 200 en loopback usando el Host/Proto canónico; `https://portal.ebillia.dpdns.org/login` y `/api/v1/auth/csrf` también respondieron 200. API/Web siguen escuchando solo en loopback; Zammad permanece activo y los contadores `NRestarts` del Portal están en cero. Falta que el propietario confirme la prueba del perfil Arca con su PPK v3 y la vista previa de Complementos.
 
+### Ajuste PS-023 — transporte de passphrases PuTTYgen
+
+La primera prueba del perfil Arca devolvió `SSH_KEY_INVALID`. La reproducción aislada del mismo comando encontró que PuTTYgen no puede reabrir pipes como rutas `/dev/fd/*` y tampoco puede exportar una llave privada reabriendo `/dev/stdout` bajo el aislamiento del servicio. El conector ahora usa Python 3 para crear descriptores `memfd` anónimos para passphrases y llave convertida; el resultado vuelve por stdout. El wrapper fija `HOME=/tmp`, que queda dentro de `PrivateTmp`, descarta stderr y se ejecuta en un grupo terminado junto con PuTTYgen al cancelar o exceder el timeout. CI instala `python3-minimal` junto con `putty-tools`.
+
+Se reprodujo la conversión en el sandbox del usuario `portal-soporte` con `PrivateDevices=yes`, `PrivateTmp=yes`, `ProtectHome=yes`, `ProtectSystem=strict` y `NoNewPrivileges=yes`. Dos llaves sintéticas PPK v3 RSA (sin passphrase y con passphrase) se convirtieron y `ssh2` las reconoció como llaves privadas; no se usó llave real ni se abrió conexión a la BD Arca. Build local y typecheck PASS; CI y despliegue del ajuste pendientes.
+
 ## 11. PS-005.3 — Verificación de custodia y rollback de runtime (2026-11-21)
 
 Se provisionó el keyring `/etc/portal-soporte/client-keyring.json`, versión `psk-20261121-a867d43d8f266051`, `root:portal-soporte`, modo `0640`, un enlace duro, 160 bytes. No había perfiles ni referencias de llave; no se modificó PostgreSQL ni se accedió a destinos de clientes. La copia GPG AES-256 fue restaurada bajo un directorio temporal exclusivo y validada por el proveedor real de llaves y por un cifrado/descifrado sintético; el cambio de cliente/perfil en AAD fue rechazado. La custodia independiente de recuperación y sus rutas se documentan en `KEYRING_RECOVERY.md`.

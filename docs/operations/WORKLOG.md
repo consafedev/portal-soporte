@@ -3803,3 +3803,36 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: publicar los registros documentales por Git Bash y solicitar prueba funcional del propietario en Portal.
 - UI/UX: no aplica; solo se mantuvo el texto accesible existente y su selector E2E.
 - Estado: EN_REVISION.
+
+### [2026-12-07T22:43:46-06:00] PS-023 - Codex - INICIO DIAGNOSTICO DE LLAVE PPK V3
+- Rama/commit base: `main` / `a670c714514d7b7a92106231b9e1363c86fa0a97`.
+- Objetivo: localizar y corregir el error de validación de llave que el propietario reportó inmediatamente después del despliegue PPK v3.
+- Alcance previsto: inspeccionar el conversor PPK v3 y el resultado sanitizado del perfil Arca desde el Portal; ajustar la compatibilidad en el conector y sus pruebas sintéticas si se confirma defecto; conservar perfiles TCP y credenciales existentes; desplegar únicamente Portal API si es necesario, con rollback acotado.
+- Evidencia inicial: sesión ADMIN del Portal muestra `SSH_KEY_INVALID` en el perfil Arca SSH; el error se reprodujo con la acción «Probar conexión», limitada por el Portal a `SELECT 1`. API/Web/Zammad están activos. El PPK v3 local del propietario declara `Encryption: none`; no se imprimieron ni transmitieron datos privados.
+- Archivos previstos: `packages/connectors/src/putty-key-converter.ts`, pruebas del conversor/conector, `docs/specs/PS-005_CLIENTES_CONEXIONES.md` solo si cambia el contrato, y bitácora/tablero.
+- Riesgos: el error público es deliberadamente genérico; no acceder a secretos descifrados ni registrar contenido/host keys; no ejecutar operaciones mutantes en Arca ni tocar Zammad.
+- Validaciones previstas: reproducir la conversión con la ruta de Puttygen instalada en el Portal usando únicamente el archivo aportado por el propietario y descartando la salida privada; añadir/ejecutar regresión sintética; format, typecheck, pruebas focales y build; smoke de salud read-only tras eventual activación.
+- Próximo paso: comparar el comando exacto con el PPK v3 RSA no cifrado y revisar cómo el runtime clasifica fallos de `puttygen`/`ssh2`.
+- UI/UX: no aplica; no se modificará interfaz.
+- Estado: EN_CURSO.
+
+### [2026-12-07T23:18:00-06:00] PS-023 - Codex - CAUSA Y CORRECCION EN CURSO
+- Rama/commit base: `main` / `a670c714514d7b7a92106231b9e1363c86fa0a97`.
+- Causa confirmada: PuTTYgen trata `--old-passphrase` y `--new-passphrase` como rutas de archivo, por eso no puede reabrir los pipes anónimos como `/dev/fd/3` y `/dev/fd/4` (`ENXIO`). Además, `-o /dev/stdout` también intenta reabrir el pipe de salida y falla bajo el aislamiento del servicio; la escritura de semilla fallaba cuando `HOME=/nonexistent`.
+- Cambios: el conector usa Python 3 para entregar passphrases y archivo de salida mediante descriptores `memfd` anónimos; PPK de entrada y llave OpenSSH convertida siguen circulando por pipes. El entorno hijo se reduce a variables mínimas y fija `HOME=/tmp`, aislado por `PrivateTmp`. La cancelación/timeout mata el grupo wrapper + PuTTYgen. Se limita passphrase a 4096 bytes, compatible con el contrato de 1024 caracteres.
+- Prueba directa: build local de connectors PASS. La compilación exacta del conversor se ejecutó en un `systemd-run` como `portal-soporte` con `PrivateDevices`, `PrivateTmp`, `ProtectHome`, `ProtectSystem=strict` y `NoNewPrivileges`; PPK v3 RSA sintéticas con y sin passphrase se convirtieron y `ssh2` las validó como llaves privadas. No se utilizó la PPK real ni se abrió conexión a Arca.
+- Pruebas locales: typecheck connectors, ESLint focal, Prettier focal y `git diff --check` PASS. Vitest focal quedó `SKIPPED` en Windows porque `/usr/bin/puttygen` solo está en Linux; la suite sintética corre en CI, donde se instala `putty-tools` y `python3-minimal`.
+- Archivos previstos/afectados: conversor y nueva prueba unitaria; workflow CI; spec PS-005; despliegue Debian; tablero y bitácora.
+- Riesgo: confirmar en CI y después en la prueba read-only `SELECT 1` del perfil Arca antes de validar la vista previa de Complementos. El release de producción aún no se modificó.
+- Próximo paso: ejecutar gates completos, enviar el cambio a `main`, esperar Actions y desplegar API si CI pasa.
+- UI/UX: no aplica; no hubo cambios visuales.
+- Estado: EN_CURSO.
+
+### [2026-12-07T23:23:54-06:00] PS-023 - Codex - VALIDACION LOCAL COMPLETA
+- Rama/commit base: `main` / `a670c714514d7b7a92106231b9e1363c86fa0a97`.
+- Gates locales: `pnpm test` PASS (502; 2 nuevas pruebas omitidas en Windows por falta de `/usr/bin/puttygen`; se probaron compiladas en el EC2 aislado); `pnpm typecheck` PASS; `pnpm lint` PASS; `pnpm build` PASS con `API_INTERNAL_ORIGIN=http://127.0.0.1:18841`; secretlint PASS; Prettier de todos los archivos de esta tarea PASS; `git diff --check` PASS.
+- Límite: `pnpm format:check` global FAIL por 66 archivos ya no formateados en el árbol base, fuera de esta tarea. No se reformatearon archivos ajenos.
+- Riesgo/alcance: no se desplegó ni se abrió conexión a la BD Arca. Sólo se ejecutó el wrapper de conversión con llaves sintéticas en el aislamiento del servicio.
+- Próximo paso: publicar el commit en `main`, esperar CI completo y sólo entonces desplegar API con rollback conservado.
+- UI/UX: no aplica.
+- Estado: EN_CURSO.

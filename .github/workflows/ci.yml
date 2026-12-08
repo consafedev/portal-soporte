@@ -132,7 +132,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           sudo apt-get update
-          sudo apt-get install --yes openssl openssh-client putty-tools
+          sudo apt-get install --yes openssl openssh-client putty-tools python3-minimal
 
       - name: Validar el contrato de permisos mínimos del fixture MySQL
         run: bash scripts/test-mysql-fixture-grants.sh
