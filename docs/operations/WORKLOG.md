@@ -166,6 +166,7 @@
 - Riesgo: picomatch sigue vulnerable en herramientas dev; cualquier otro hallazgo alto/crítico, instancia productiva, versión distinta, cambio de esquema, patch o vencimiento debe fallar. UI/UX no aplica.
 - Límites: sin servidores, túneles, BD productivas, credenciales, despliegue, push o PS-003.
 - Estado: EN_CURSO.
+
 ### [2026-12-07T19:59:35-06:00] PS-023 - Codex - REMEDIAR HALLAZGO DE DEPENDENCIA EN CI
 - Revisión CI: commit `608e068`; Actions run `47966041057`. El job de conectores MySQL/SSH terminó PASS; calidad falló únicamente en `Auditar dependencias de producción` por `cross-spawn@7.1.0` transitivo (`argon2 > cross-env`), advisory high GHSA-w3gc-668g-rf8f. La auditoría local reprodujo el hallazgo; no se atribuye al cambio de repositorio.
 - Cambio preparado: elevar el override ya existente de `cross-spawn` a `7.1.1` en `pnpm-workspace.yaml` y regenerar las referencias del `pnpm-lock.yaml`. No se agregó una dependencia directa.
@@ -3777,4 +3778,14 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Riesgo: hasta que el CI completo quede verde, no activar el cambio en producción.
 - Próximo paso: revisar diff, commit/push de la corrección mediante Git Bash, esperar gates completos; si pasan, construir release Linux fuera del EC2, activar únicamente API/Web del Portal con respaldo y rollback, y hacer smoke read-only. Después, solicitar al propietario probar la llave y la vista previa.
 - UI/UX: no aplica; solo se sincronizó un selector de prueba con el texto accesible ya aprobado.
+- Estado: EN_CURSO.
+
+### [2026-12-07T21:58:31-06:00] PS-023 - Codex - CORRECCIÓN SEGUNDO SELECTOR E2E
+- Rama/commit base: `main` / `b362791`; CI run #108 (`b362791d2cba58a74f5aaf06ef9f48758e3628bf`) finalizó con un job fallido.
+- Evidencia del job: el job de conectores MySQL/SSH sintético pasó; 25/26 pruebas E2E pasaron. La primera aserción ya pasó tras actualizar la etiqueta; falló la llamada `setInputFiles` posterior porque conservaba un segundo `getByLabel` con el mismo texto PPK v2 antiguo. La causa sigue siendo exclusivamente el selector de UI desactualizado.
+- Cambio acotado: actualizar el segundo locator de la prueba visual para `PPK v2/v3 RSA`. Sin cambios al código de producción, configuración o datos.
+- Validaciones: CI #108 pasó 25/26 E2E y el fixture sintético de conectores; `git diff --check`: PASS. Pruebas locales: NO EJECUTADAS; el CI valida el commit publicado.
+- Riesgo: no activar en producción hasta que el workflow completo quede verde.
+- Próximo paso: publicar el segundo ajuste mediante Git Bash; esperar todos los gates; desplegar únicamente tras CI verde, construir fuera del EC2 y mantener release anterior para rollback; luego smoke read-only y prueba del propietario.
+- UI/UX: no aplica; solo se sincronizó un selector de prueba con la etiqueta accesible existente.
 - Estado: EN_CURSO.

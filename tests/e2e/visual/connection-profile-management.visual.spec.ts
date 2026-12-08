@@ -554,7 +554,7 @@ test('ADMIN navega y revisa perfiles en escritorio y móvil sin datos reales', a
   await formularioAlta.getByLabel('Contraseña MySQL').fill('clave-mysql-visual-sintetica');
   await formularioAlta.getByLabel('Usuario SSH').fill('ssh_visual');
   await formularioAlta
-    .getByLabel('Llave privada SSH (archivo PEM/OpenSSH o PPK v2 RSA)')
+    .getByLabel('Llave privada SSH (archivo PEM/OpenSSH o PPK v2/v3 RSA)')
     .setInputFiles({
       name: 'llave-visual.pem',
       mimeType: 'application/x-pem-file',
