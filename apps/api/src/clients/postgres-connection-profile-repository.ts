@@ -332,7 +332,7 @@ function mapearEndpointPersistido(
   return { hostname, port: puerto };
 }
 
-/** Convierte el gateway nullable en un endpoint SSH completo y verifica su fingerprint presente. */
+/** Convierte el gateway persistido y conserva la huella solo cuando existe en un perfil legacy. */
 function mapearGatewayPersistido(
   hostname: string | null,
   puerto: number | null,
@@ -341,10 +341,14 @@ function mapearGatewayPersistido(
   if (hostname === null && puerto === null && fingerprint === null) {
     return null;
   }
-  if (hostname === null || puerto === null || fingerprint === null || !Number.isInteger(puerto)) {
+  if (hostname === null || puerto === null || !Number.isInteger(puerto)) {
     throw new Error('CONNECTION_PROFILE_GATEWAY_INCOMPLETE');
   }
-  return { hostname, port: puerto, fingerprint };
+  return {
+    hostname,
+    port: puerto,
+    ...(fingerprint === null ? {} : { fingerprint }),
+  };
 }
 
 /** Registra metadatos auditables sin nombres, usuarios, hosts ni valores secretos. */

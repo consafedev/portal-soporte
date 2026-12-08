@@ -48,8 +48,17 @@ El código de proveedor/cifrado puede retirarse antes de persistir perfiles. Una
 
 ## Addendum AP-015 — Endpoints autoservicio vinculados al perfil — 2026-11-23
 
+> **Vigencia:** AP-023, aprobado posteriormente, sustituye para `MYSQL_SSH` las exigencias de fingerprint obligatoria y validación TLS MySQL de este addendum. Las validaciones SSRF, autorización, destino fijado, forward único, ausencia de shell/agente, timeouts, cifrado de credenciales y auditoría continúan aplicando.
+
 La aprobación del propietario del 2026-11-23 supersede el punto 9 y las menciones de allowlist operacional por destino para **perfiles nuevos**. ADMIN puede registrar y modificar desde el Portal el endpoint MySQL y, para `MYSQL_SSH`, el gateway y su fingerprint. El perfil activo, ligado al cliente, es la autorización de negocio exacta; no se solicita un ID de allowlist ni una modificación manual del servidor por cada hostname/puerto. SUPPORT no configura destinos ni recibe hostnames, puertos, fingerprints o secretos.
 
 La aprobación no elimina controles de seguridad del broker: cada operación vuelve a comprobar el perfil y permisos, normaliza la entrada persistida, resuelve y fija IP por intento, aplica timeout/límites, bloquea loopback/privadas/especiales para MySQL TCP y para el gateway SSH, conserva TLS y fingerprint y restringe SSH a un único forward al host/puerto MySQL de ese perfil, sin shell ni agente. El target privado/loopback se permite solo dentro de dicho forward; link-local y metadata siguen bloqueados. Los perfiles legacy con los campos nuevos en `NULL` pueden seguir resolviéndose mediante la allowlist externa anterior. Las rutas de ejecución no reciben endpoint alterno.
 
 La política anterior de allowlist operacional queda como historial y fallback legacy, no como requisito para un nuevo perfil autoservicio. Sigue sin autorizar conexión a clientes reales, acceso a destinos no configurados por ADMIN, SQL libre, ni DML RF-1. La validación de conectividad continúa limitada a `SELECT 1`; los fixtures sintéticos no equivalen a una prueba de destino real.
+
+## Addendum AP-023 — Compatibilidad SSH con eBillia DB Assistant — 2026-11-27
+
+- Para `MYSQL_SSH`, el Portal acepta automáticamente la llave de host SSH y permite que la huella sea nula. MySQL no negocia TLS adicional dentro del túnel; el tráfico entre Portal y gateway permanece cifrado por SSH. La identidad del host SSH no queda autenticada y este riesgo fue aceptado por el propietario.
+- `MYSQL_TCP` no cambia: conserva TLS con verificación de certificado e identidad. La excepción AP-023 no puede utilizarse para conexiones TCP.
+- Se conservan la autorización por cliente/perfil, protección CSRF en escrituras administrativas, validación SSRF de destinos, gateway validado, un solo forward al destino MySQL guardado, ausencia de shell y agent forwarding, cifrado/custodia de credenciales, auditoría y consultas allowlist.
+- El esquema del Portal permite `gateway_fingerprint` nula; esta compatibilidad no requiere ni autoriza cambios de esquema en bases MySQL de clientes.
