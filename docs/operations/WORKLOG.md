@@ -3711,3 +3711,11 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: propietario debe sustituir credenciales en el perfil guardado, seleccionar la misma llave PPK que usa la app local si está en formato PPK v2 RSA aceptado por el Portal, volver a ingresar credenciales MySQL/usuario SSH y enviar el formulario. Luego repetir `Probar conexión`; si falla, instrumentar diagnóstico interno con códigos SSH sanitizados antes de cambiar lógica.
 - UI/UX: no aplica.
 - Estado: EN_CURSO; perfil creado, autenticación SSH aún no verificada.
+### [2026-12-07T20:30:29-06:00] PS-023 - Codex - RECHAZO DE PPK POR VERSION/ALGORITMO
+- Revisión del Portal después del reporte del propietario: sustitución de credenciales muestra `Selecciona una llave PEM/OpenSSH o PuTTY PPK v2 RSA compatible`; el perfil SSH ya guardado permanece activo y su prueba de túnel sigue fallando.
+- Causa del rechazo del archivo: el frontend valida únicamente el encabezado `PuTTY-User-Key-File-2: ssh-rsa`; la fábrica real `ssh2@1.17.0` también limita el parser PPK al formato v2 (RSA/DSS). Por eso una llave PPK que PuTTY usa correctamente puede rechazarse si está en PPK v3, usa otro algoritmo o no coincide con esa variante. No se leyó el archivo de llave para determinar su versión.
+- No se cambió código ni credenciales. La alternativa compatible para preservar la misma llave es exportar localmente una copia desde PuTTYgen como llave privada OpenSSH y seleccionar esa copia en el Portal; conservar el original y no compartirlo. El flujo de sustitución pide reingresar usuario/contraseña MySQL y usuario SSH porque no recupera credenciales existentes.
+- Próximo paso: el propietario realiza exportación local OpenSSH con PuTTYgen y vuelve al formulario abierto para sustituir credenciales; después se prueba `SELECT 1`. Si la exportación no es viable, evaluar soporte PPK v3 mediante revisión de una biblioteca/parsing criptográfico mantenido, sin leer ni registrar la llave real.
+- Validaciones: revisión estática del frontend, contrato y parser `ssh2`; estado UI visible. Pruebas de software: NO EJECUTADAS (no hubo cambio de código).
+- UI/UX: no aplica.
+- Estado: EN_CURSO; pendiente sustitución de llave compatible y autenticación SSH.
