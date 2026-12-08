@@ -34,7 +34,7 @@ interface ValoresCredenciales {
   readonly sshUsername: string;
   /** Modalidad de autenticación SSH seleccionada para el gateway. */
   readonly sshAuthentication: 'PRIVATE_KEY' | 'PASSWORD';
-  /** Llave privada PEM/OpenSSH o PPK v2 RSA temporal. */
+  /** Llave privada PEM/OpenSSH o PPK v2/v3 RSA temporal. */
   readonly sshPrivateKey: string;
   /** Nombre local del archivo SSH seleccionado; nunca contiene su material. */
   readonly sshKeyFileName: string;
@@ -588,7 +588,7 @@ function CamposCredenciales({
             <>
               <div className="campo">
                 <label htmlFor={`ssh-key-${sufijo}`}>
-                  Llave privada SSH (archivo PEM/OpenSSH o PPK v2 RSA)
+                  Llave privada SSH (archivo PEM/OpenSSH o PPK v2/v3 RSA)
                 </label>
                 <input
                   id={`ssh-key-${sufijo}`}
@@ -608,7 +608,7 @@ function CamposCredenciales({
                   </span>
                 ) : null}
                 <span id={`ssh-key-help-${sufijo}`} className="ayuda-campo">
-                  Se acepta PEM/OpenSSH y PuTTY PPK v2 RSA. PPK v3, DSA y otras variantes PPK no son
+                  Se acepta PEM/OpenSSH y PuTTY PPK v2/v3 RSA. DSA y otras variantes PPK no son
                   compatibles. El contenido no se muestra; el servidor valida y cifra la llave al
                   guardar.
                 </span>
@@ -932,9 +932,9 @@ function construirCredenciales(
   } else if (tipo === 'MYSQL_SSH') {
     if (
       !/^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----\r?$/mu.test(valores.sshPrivateKey) &&
-      !/^PuTTY-User-Key-File-2: ssh-rsa\r?\n/u.test(valores.sshPrivateKey)
+      !/^PuTTY-User-Key-File-(?:2|3): ssh-rsa\r?\n/u.test(valores.sshPrivateKey)
     ) {
-      throw new Error('Selecciona una llave PEM/OpenSSH o PuTTY PPK v2 RSA compatible.');
+      throw new Error('Selecciona una llave PEM/OpenSSH o PuTTY PPK v2/v3 RSA compatible.');
     }
     autenticacionSsh = {
       username: valores.sshUsername,
@@ -972,8 +972,10 @@ function traducirResultadoPrueba(codigo: string): string {
     DESTINATION_NOT_ALLOWED:
       'El perfil no tiene un destino completo o no está disponible para esta operación.',
     INVALID_CREDENTIALS: 'Las credenciales o el formato de llave no son compatibles.',
-    SSH_KEY_FORMAT_UNSUPPORTED: 'La llave SSH debe ser PEM/OpenSSH o PuTTY PPK v2 RSA.',
+    SSH_KEY_FORMAT_UNSUPPORTED: 'La llave SSH debe ser PEM/OpenSSH o PuTTY PPK v2/v3 RSA.',
     SSH_KEY_INVALID: 'La llave SSH no se pudo validar; revisa formato y passphrase.',
+    SSH_KEY_CONVERTER_UNAVAILABLE:
+      'El servidor no tiene habilitado el conversor de llaves PuTTY v3.',
     MYSQL_AUTHENTICATION_FAILED: 'MySQL rechazó las credenciales.',
     MYSQL_CONNECTION_FAILED: 'No fue posible conectar con MySQL.',
     MYSQL_TLS_FAILED: 'No se pudo validar el certificado TLS.',

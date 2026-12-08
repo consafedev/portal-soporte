@@ -231,7 +231,11 @@ El rollback del release consiste en restaurar los dos `override.conf` propios de
 
 El release activo se construyó con Node 24.22.3 y pnpm 12.21.0; build y checks pertinentes pasaron. Los tests remotos aislados reportaron integración 61/61 y E2E 12/12. El smoke final read-only constató ambas unidades `active`, sin reinicios, listeners localhost, `/login` 200, CSRF 200, API ADMIN anónima 401 y ledger 7. La sesión administrativa real no se volvió a probar interactivamente en este release.
 
-La función de perfiles que requieren cifrado permanece deshabilitada hasta que el propietario apruebe y configure una custodia independiente y recuperable del keyring. SMTP sigue apagado; MFA se excluye por AP-013. El riesgo UFW 5432 permanece aceptado sin cambios; `esbuild` moderado y seguimiento de `picomatch` continúan según `DEPENDENCY_SECURITY.md` (revisión 2026-12-10 UTC; vence aceptación 2026-12-17 UTC). PPK v3/DSA continúan sin soporte.
+La función de perfiles que requieren cifrado permanece deshabilitada hasta que el propietario apruebe y configure una custodia independiente y recuperable del keyring. SMTP sigue apagado; MFA se excluye por AP-013. El riesgo UFW 5432 permanece aceptado sin cambios; `esbuild` moderado y seguimiento de `picomatch` continúan según `DEPENDENCY_SECURITY.md` (revisión 2026-12-10 UTC; vence aceptación 2026-12-17 UTC). `putty-tools` 0.83-3 quedó instalado en `zammad-glouu-prd` y `/usr/bin/puttygen --version` respondió también como `portal-soporte` el 2026-12-07; el código PPK v3 aún no está desplegado. DSA y otras variantes siguen sin soporte.
+
+## 13. Dependencia opcional del conector SSH PPK v3
+
+El código local PS-023 usa el conversor oficial `/usr/bin/puttygen` para PPK v3 RSA. El paquete `putty-tools` 0.83-3 ya está instalado en `zammad-glouu-prd`; `/usr/bin/puttygen --version` responde como `admin` y como `portal-soporte`. La conversión no escribe llaves al disco: lee la entrada y passphrases por pipes anónimos y entrega OpenSSH por stdout. El despliegue del código sigue pendiente de CI y activación controlada; no ejecutar esta instrucción como parte de una publicación automática.
 
 ## 11. PS-005.3 — Verificación de custodia y rollback de runtime (2026-11-21)
 

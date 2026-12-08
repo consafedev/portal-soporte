@@ -3726,3 +3726,45 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: propietario selecciona `AC_openppk` en el formulario «Sustituir credenciales», reingresa los campos que el formulario solicite y pulsa el botón. Después validar `SELECT 1`. Si la llave tiene passphrase, capturarla en su campo.
 - Pruebas/código: revisión de encabezados de formato únicamente; pruebas de software NO EJECUTADAS (sin cambios). UI/UX: no aplica.
 - Estado: EN_CURSO; pendiente selección/envío del propietario y prueba de conexión.
+
+### [2026-12-07T20:50:02-06:00] PS-023 - Codex - INICIO COMPATIBILIDAD PPK V3
+- Rama/commit base: `main` / `fd61ce8`; árbol limpio al iniciar esta iteración.
+- Objetivo: aceptar la llave PuTTY PPK v3 RSA del perfil SSH de Arca, evitando una conversión manual del propietario.
+- Alcance: conversión de PPK v3 usando `puttygen` oficial por pipes anónimos y sin archivos temporales; límites de tamaño/KDF/tiempo; validación final por `ssh2`; errores estables; actualización de contrato, interfaz y documentación.
+- Archivos previstos: conector SSH, broker, contratos/códigos de resultado, interfaz de credenciales, pruebas sintéticas, spec PS-005, ADR-0002, guía Debian, plan y esta bitácora.
+- Criterios de aceptación: fixtures PPK v3 RSA con y sin passphrase se convierten y autentican en laboratorio; formatos/algoritmos no admitidos y parámetros excesivos se rechazan; ningún secreto aparece en logs/archivos; los modos PEM/OpenSSH, PPK v2, contraseña SSH y MYSQL_TCP conservan comportamiento.
+- Comprobaciones previstas: pruebas unitarias focales y fixture MySQL/SSH sintético; format, lint, typecheck, build, secret scan y diff. Producción y llave real: sin pruebas ni cambios durante implementación.
+- Riesgos: proceso externo `puttygen`, consumo de recursos controlado por parámetros y timeout; instalación del paquete `putty-tools` requerida en Debian. Diseño documentado en `docs/superpowers/plans/2026-12-07-ps023-ppk-v3-compat.md`.
+- Diseño elegido: usar la herramienta oficial instalada por sistema; llave y passphrase por pipes, salida OpenSSH por stdout, `shell` deshabilitado y stderr descartado. El job de conectores CI ya instala `putty-tools`.
+- UI/UX: apple-design leída; cambio de texto de ayuda y validación inmediata, sin cambio de layout; se verificarán teclado/foco y mensajes accesibles. No se requiere nueva interacción.
+- Próximo paso: crear regresiones RED con llaves sintéticas, implementar el conversor acotado y actualizar el contrato aprobado de llaves.
+- Estado: EN_CURSO.
+
+### [2026-12-07T21:10:04-06:00] PS-023 - Codex - IMPLEMENTACIÓN LOCAL PPK V3
+- Rama/commit base: `main` / `fd61ce8`; cambios locales sin commit.
+- Se implementó conversión de PPK v3 RSA con `puttygen` oficial, entrada y passphrases por pipes anónimos, salida por stdout, `shell: false`, límites de tamaño/KDF/tiempo y limpieza de buffers; `ssh2` valida la llave convertida antes de abrir el túnel.
+- Se amplió aceptación en UI, broker y contratos para PPK v3 RSA; PEM/OpenSSH, PPK v2 RSA y `MYSQL_TCP` conservan sus rutas existentes. Se actualizaron PS-005, ADR-0002 y la guía Debian.
+- Comprobaciones: lint PASS; build web/API y typecheck PASS con `API_INTERNAL_ORIGIN=http://127.0.0.1:4100`; `check:secrets` PASS; Prettier focal PASS; `git diff --check` PASS. `pnpm format:check` global había reportado archivos previos fuera del alcance; todos los archivos de esta tarea pasan Prettier focal.
+- Pruebas unitarias/integración y fixture sintético PPK v3: NO EJECUTADOS. La llave real no se leyó ni se usó. Verificación visual/accesibilidad: el cambio de UI solo actualiza texto y validación, sin cambio de layout.
+- Producción no modificada: `putty-tools` aún no está instalado para esta función y no se desplegó. Riesgo pendiente: confirmar con fixture sintético que la versión de PuTTYgen del host convierte PPK v3 con y sin passphrase a la forma aceptada por `ssh2`.
+- Próximo paso: revisión humana del código de autenticación y ejecutar validación sintética aislada antes de autorizar instalación de paquete y despliegue; después verificar conexión SSH/MySQL y vista previa con la sesión del propietario.
+- Estado: EN_CURSO; implementación local sujeta a revisión y verificación sintética antes de producción.
+
+### [2026-12-07T21:28:54-06:00] PS-023 - Codex - VERIFICACIÓN SINTÉTICA PPK V3
+- Rama/commit base: `main` / `fd61ce8`; cambios locales sin commit.
+- Se generaron llaves RSA sintéticas independientes de la llave entregada: PPK v3 sin passphrase y PPK v3 cifrado con Argon2. PuTTYgen 0.81 en WSL convirtió ambas usando los mismos argumentos, entrada por stdin, passphrase por FD 3/4 y salida `/dev/stdout` previstos por el conversor.
+- Validación: PuTTYgen pudo volver a leer la salida OpenSSH de ambos fixtures; `ssh2.utils.parseKey` validó ambas como llaves privadas RSA, con passphrase y sin ella: PASS.
+- Archivos PPK y llaves generadas vivieron en directorios temporales y se eliminaron al terminar. El archivo productivo adjunto no se leyó ni transmitió.
+- Verificaciones locales de código ya registradas: lint, build/typecheck, secret scan, Prettier focal y `git diff --check`: PASS. Suite de pruebas del repositorio: NO EJECUTADA.
+- Producción no modificada; `/usr/bin/puttygen` existe en el WSL de validación, pero `putty-tools` aún requiere instalación en el host Debian del API. No hubo despliegue ni prueba de `SELECT 1`.
+- Próximo paso: revisión humana del cambio de autenticación; después, autorización para instalar la dependencia en producción y desplegar, seguido de prueba de conexión y vista previa.
+- Estado: EN_REVISION.
+
+### [2026-12-07T21:41:34-06:00] PS-023 - Codex - PAQUETE PRODUCCION APROBADO
+- Rama/commit base: `main` / `fd61ce8`; cambios locales sin commit.
+- El propietario confirmó instalación y aprobación. En `zammad-glouu-prd` (`3.219.114.186`) se instaló `putty-tools` 0.83-3; `admin` y la cuenta de servicio `portal-soporte` ejecutan `/usr/bin/puttygen --version` correctamente.
+- Preflight solo lectura: API/Web `active/running`, `NRestarts=0`, `ExecMainStatus=0`; API usa release `c27ed13706f8fbcab2dbedfb0b6bad085e6d3b84`, Web usa release `2b306cd82574828218288a3be8e5395c3a90251f`; puertos siguen en loopback 18841/18840. El host compartido tenía ~1.96 GiB de RAM disponible y ~15 GiB libres; el build remoto se evita para no competir con Zammad/Elasticsearch.
+- No se reinició ni modificó ningún servicio, archivo de configuración o dato. Zammad y servicios vecinos no fueron alterados. La llave PPK real no se leyó ni usó.
+- Documentación de operación actualizada para registrar el paquete instalado y que el código aún no está desplegado.
+- Próximo paso: publicar el commit local en `main`, dejar que CI ejecute sus gates y desplegar un artefacto Linux construido fuera del EC2 solo si CI concluye verde; preservar los releases actuales para rollback y reiniciar únicamente API/Web del Portal.
+- Estado: EN_CURSO; paquete instalado, activación del código pendiente.

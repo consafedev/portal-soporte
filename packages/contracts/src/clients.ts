@@ -249,7 +249,7 @@ export const credencialesMySqlAdminSchema = Type.Object(
               pattern:
                 '^(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|PuTTY-User-Key-File-[0-9]+: [A-Za-z0-9-]+)',
               description:
-                'Llave PEM/OpenSSH o PuTTY PPK v2 RSA; PPK v3, DSA y otros PPK no son compatibles.',
+                'Llave PEM/OpenSSH o PuTTY PPK v2/v3 RSA; PPK de otros algoritmos no son compatibles.',
             }),
             passphrase: Type.Optional(Type.String({ maxLength: 1024 })),
           },

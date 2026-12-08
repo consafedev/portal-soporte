@@ -20,6 +20,7 @@ import type {
   TunelSshPrueba,
 } from './mysql-connection-broker.js';
 import { esConsultaComplementosPermitida } from './mysql-complementos-operations.js';
+import { convertirPpkV3Rsa } from './putty-key-converter.js';
 import type { ConsultaFijaRf1 } from './mysql-rf1-catalog.js';
 import {
   esConsultaFacturaRf1Permitida,
@@ -283,7 +284,12 @@ export class FabricaTunelSsh2 implements FabricaTunelSsh {
     credencial: AutenticacionSshPrueba,
     senal: AbortSignal,
   ): Promise<TunelSshPrueba> {
-    const configuracion = crearOpcionesConexionSsh(gateway, credencial, this.tiempoHandshakeMs);
+    const configuracion = await crearOpcionesConexionSsh(
+      gateway,
+      credencial,
+      this.tiempoHandshakeMs,
+      senal,
+    );
     const cliente = await conectarClienteSsh(configuracion, senal);
     const stream = await abrirForwardMySql(cliente, destino, senal);
     let cerrado = false;
@@ -367,13 +373,26 @@ function combinarAutoridadesCertificadoras(
   return [...getCACertificates(), caAdicional, ...(caPerfil === undefined ? [] : [caPerfil])];
 }
 
-/** Crea la configuración SSH sin agente, teclado interactivo ni redirección de agente. */
-function crearOpcionesConexionSsh(
+/** Crea la configuración SSH sin agente, teclado interactivo ni redirección de agente.
+ *
+ * @param gateway - Gateway SSH ya resuelto y fijado por la política de red.
+ * @param credencial - Modalidad SSH descifrada para esta operación.
+ * @param tiempoHandshakeMs - Tiempo máximo permitido para el handshake SSH.
+ * @param senal - Señal que cancela conversión, handshake o apertura del túnel.
+ * @returns Configuración SSH limitada a un único gateway autorizado.
+ * @throws Error con código estable si la llave no es válida o el conversor no está disponible.
+ */
+async function crearOpcionesConexionSsh(
   gateway: GatewaySshPermitido,
   credencial: AutenticacionSshPrueba,
   tiempoHandshakeMs: number,
-): ConnectConfig {
-  const autenticacion = crearOpcionesAutenticacionSsh(credencial);
+  senal: AbortSignal,
+): Promise<ConnectConfig> {
+  const autenticacion =
+    credencial.authentication === 'PRIVATE_KEY' &&
+    /^PuTTY-User-Key-File-3: ssh-rsa\r?\n/u.test(credencial.privateKey)
+      ? await crearOpcionesAutenticacionPpkV3(credencial, senal)
+      : crearOpcionesAutenticacionSsh(credencial);
   return {
     host: gateway.address,
     port: gateway.port,
@@ -415,6 +434,31 @@ function crearOpcionesClavePrivada(
   }
   return {
     privateKey: credencial.privateKey,
+    ...(credencial.passphrase === undefined ? {} : { passphrase: credencial.passphrase }),
+  };
+}
+
+/** Convierte y valida PPK v3 RSA conservando la passphrase durante el uso SSH.
+ *
+ * @param credencial - Llave y passphrase obtenidas desde el sobre cifrado.
+ * @param senal - Señal que permite cancelar la conversión del proceso externo.
+ * @returns Opciones privadas aceptadas por `ssh2`, sin persistir la conversión.
+ */
+async function crearOpcionesAutenticacionPpkV3(
+  credencial: Extract<AutenticacionSshPrueba, { readonly authentication: 'PRIVATE_KEY' }>,
+  senal: AbortSignal,
+): Promise<Pick<ConnectConfig, 'privateKey' | 'passphrase'>> {
+  const llaveConvertida = await convertirPpkV3Rsa(
+    credencial.privateKey,
+    credencial.passphrase,
+    senal,
+  );
+  const llaveAnalizada = utils.parseKey(llaveConvertida, credencial.passphrase);
+  if (llaveAnalizada instanceof Error || !llaveAnalizada.isPrivateKey()) {
+    throw new Error('SSH_KEY_INVALID');
+  }
+  return {
+    privateKey: llaveConvertida,
     ...(credencial.passphrase === undefined ? {} : { passphrase: credencial.passphrase }),
   };
 }

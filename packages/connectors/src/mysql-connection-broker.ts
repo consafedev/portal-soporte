@@ -864,7 +864,7 @@ function analizarAutenticacionSsh(
     if (
       typeof llavePrivada === 'string' &&
       llavePrivada.startsWith('PuTTY-User-Key-File-') &&
-      !/^PuTTY-User-Key-File-2: ssh-rsa\r?\n/u.test(llavePrivada)
+      !/^PuTTY-User-Key-File-(?:2|3): ssh-rsa\r?\n/u.test(llavePrivada)
     ) {
       return 'SSH_KEY_FORMAT_UNSUPPORTED';
     }
@@ -890,12 +890,12 @@ function analizarAutenticacionSsh(
   return null;
 }
 
-/** Acepta llaves PEM/OpenSSH o PPK v2 RSA para su validación criptográfica posterior. */
+/** Acepta llaves PEM/OpenSSH o PPK v2/v3 RSA para su validación criptográfica posterior. */
 function esLlavePrivadaCompatible(valor: unknown): valor is string {
   return (
     typeof valor === 'string' &&
     (/^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----\r?$/mu.test(valor) ||
-      /^PuTTY-User-Key-File-2: ssh-rsa\r?\n/u.test(valor))
+      /^PuTTY-User-Key-File-(?:2|3): ssh-rsa\r?\n/u.test(valor))
   );
 }
 
@@ -908,11 +908,20 @@ function clasificarFalloConector(
     return error.code;
   }
   if (etapa === 'SSH') {
+    if (error instanceof Error && error.message === 'CONNECTOR_BUSY') {
+      return 'CONNECTOR_BUSY';
+    }
     if (error instanceof Error && error.message === 'SSH_KEY_FORMAT_UNSUPPORTED') {
       return 'SSH_KEY_FORMAT_UNSUPPORTED';
     }
     if (error instanceof Error && error.message === 'SSH_KEY_INVALID') {
       return 'SSH_KEY_INVALID';
+    }
+    if (error instanceof Error && error.message === 'SSH_KEY_CONVERTER_UNAVAILABLE') {
+      return 'SSH_KEY_CONVERTER_UNAVAILABLE';
+    }
+    if (error instanceof Error && error.message === 'CONNECTION_TIMEOUT') {
+      return 'CONNECTION_TIMEOUT';
     }
     return 'SSH_CONNECTION_FAILED';
   }
