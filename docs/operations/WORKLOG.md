@@ -166,6 +166,13 @@
 - Riesgo: picomatch sigue vulnerable en herramientas dev; cualquier otro hallazgo alto/crítico, instancia productiva, versión distinta, cambio de esquema, patch o vencimiento debe fallar. UI/UX no aplica.
 - Límites: sin servidores, túneles, BD productivas, credenciales, despliegue, push o PS-003.
 - Estado: EN_CURSO.
+### [2026-12-07T19:59:35-06:00] PS-023 - Codex - REMEDIAR HALLAZGO DE DEPENDENCIA EN CI
+- Revisión CI: commit `608e068`; Actions run `47966041057`. El job de conectores MySQL/SSH terminó PASS; calidad falló únicamente en `Auditar dependencias de producción` por `cross-spawn@7.1.0` transitivo (`argon2 > cross-env`), advisory high GHSA-w3gc-668g-rf8f. La auditoría local reprodujo el hallazgo; no se atribuye al cambio de repositorio.
+- Cambio preparado: elevar el override ya existente de `cross-spawn` a `7.1.1` en `pnpm-workspace.yaml` y regenerar las referencias del `pnpm-lock.yaml`. No se agregó una dependencia directa.
+- Evidencia local: `pnpm audit --prod --audit-level high` PASS; `check:dependencies:ci` PASS y sin hallazgos high/critical; `pnpm why` confirma 7.1.1. Suite 502/502 PASS, typecheck API PASS, build API PASS, ESLint focal PASS; Prettier y Secretlint focales PASS en el commit anterior.
+- Nota de entorno: una instalación local normal intentó ejecutar el hook nativo de `argon2` y falló porque no encontró `node-gyp-build/bin.js` en este Windows. La instalación de enlaces con `--offline --ignore-scripts --frozen-lockfile` PASS; las pruebas y builds posteriores también PASS. No se ejecutó ni necesitó cambiar código de argon2.
+- Próximo paso: publicar la remediación de lockfile y esperar CI completo en verde; desplegar API únicamente con respaldo si CI pasa. Zammad y sus servicios permanecen fuera del alcance.
+- Estado: EN_CURSO.
 
 ### [2026-11-17T19:20:02-06:00] PS-002.2 · Codex · ENTREGA A REVISIÓN
 - Contexto Git: rama main, base ddbca55d2c826af8f7e006377a60bd6618ad6b6b; origin/main observado en 9a16be67f117d88091c119ea7c60cb5a47d1905f. Se preserva el historial PS-001/PS-002, el README y ambas skills.
