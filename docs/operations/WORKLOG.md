@@ -3704,3 +3704,10 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: entregar navegador al propietario para reseleccionar PEM, ingresar credenciales y guardar; después comprobar alta, `SELECT 1` y vista previa de Complementos solo lectura.
 - UI/UX: no aplica.
 - Estado: EN_CURSO; pendiente reintento autorizado del propietario.
+### [2026-12-07T20:26:48-06:00] PS-023 - Codex - PERFIL GUARDADO; PRUEBA SSH FALLA
+- Estado observado en producción: el perfil `Arca PRO SSH` sí quedó registrado como activo en Producción con destino MySQL local y conserva las credenciales cifradas. La tarjeta devuelve `No fue posible abrir el túnel SSH autorizado` al guardar y al ejecutar de nuevo `Probar conexión` (operación de solo lectura `SELECT 1`).
+- Diagnóstico read-only desde EC2: TCP/22 al gateway configurado acepta conexión. La configuración PuTTY local confirma gateway/usuario coincidentes; la app de escritorio usa autenticación por llave PPK, mientras que en el Portal se guardó un archivo PEM. No se comprobó equivalencia criptográfica entre los dos archivos. Esto hace probable un rechazo de autenticación o una llave PEM distinta, pero no lo prueba.
+- Límite de evidencia: el conector convierte errores SSH de `ssh2` al código genérico `SSH_CONNECTION_FAILED` y no registra el motivo subyacente; journal del API no aporta un código más específico. No se leyeron llaves ni contraseñas. No se hicieron cambios en el perfil, la clave, Arca, la red ni los servicios.
+- Próximo paso: propietario debe sustituir credenciales en el perfil guardado, seleccionar la misma llave PPK que usa la app local si está en formato PPK v2 RSA aceptado por el Portal, volver a ingresar credenciales MySQL/usuario SSH y enviar el formulario. Luego repetir `Probar conexión`; si falla, instrumentar diagnóstico interno con códigos SSH sanitizados antes de cambiar lógica.
+- UI/UX: no aplica.
+- Estado: EN_CURSO; perfil creado, autenticación SSH aún no verificada.
