@@ -3789,3 +3789,17 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Próximo paso: publicar el segundo ajuste mediante Git Bash; esperar todos los gates; desplegar únicamente tras CI verde, construir fuera del EC2 y mantener release anterior para rollback; luego smoke read-only y prueba del propietario.
 - UI/UX: no aplica; solo se sincronizó un selector de prueba con la etiqueta accesible existente.
 - Estado: EN_CURSO.
+
+### [2026-12-07T22:17:49-06:00] PS-023 - Codex - DESPLIEGUE PPK V3 Y SMOKE
+- Rama/commit desplegado: `main` / `edec5e5b23d8a126e5b68ed8fc22a112ac74996f`.
+- CI run #109 PASS: ambos jobs, build, checks, fixture MySQL/SSH sintético y 26/26 pruebas E2E. Los runs #107/#108 fallaron en dos referencias de un test visual que buscaban la etiqueta antigua PPK v2; ambas se actualizaron y el run #109 quedó verde.
+- Build Linux fuera del EC2 con Node 24.22.3 y pnpm 12.21.0. TSC de connectors y API y Next build PASS; `routes-manifest.json` confirma el proxy same-origin a `http://127.0.0.1:18841`. El wrapper local `pnpm build` en WSL no pudo ejecutar el comando anidado `corepack pnpm@12.21.0` (`ERR_PNPM_EXECUTOR_RUN_SCRIPT_SPAWN`); se ejecutaron directamente los pasos equivalentes y CI validó el build completo. Artefacto SHA-256 `b536f5a1ca0825424c1e50bc7ae023706066841e2911cb152ab0a6aedeed76e9`, 198070007 bytes; el hash coincidió tras transferencia. Release extraído: 697 MB.
+- Activación final: release `/opt/portal-soporte/releases/edec5e5b23d8a126e5b68ed8fc22a112ac74996f`. Drop-ins solo para `portal-soporte-api.service` y `portal-soporte-web.service`; respaldo de configuración previo en `/var/backups/portal-soporte/ps023-edec5e5-pre-activation-20261208T041603Z`. Se conservaron releases anteriores. No se modificó Zammad, la base del Portal ni datos de clientes.
+- Una primera activación se revirtió automáticamente: el API reportó `active` antes de abrir el listener y la primera sonda inmediata no esperó readiness. Se comprobó la configuración anterior restaurada y API/Web/Zammad activos; la sonda local de Web se corrigió para usar Host/Proto canónico. La segunda activación añadió espera acotada y completó correctamente.
+- Smoke final PASS: API CSRF, Web login y proxy same-origin 200 localmente; login y CSRF 200 en `https://portal.ebillia.dpdns.org`; servicios Portal API/Web y Zammad `active`; puertos 18840/18841 en loopback; `ExecMainStatus=0`, `NRestarts=0`; `puttygen` 0.83 responde como `admin` y `portal-soporte`.
+- No se leyó ni transmitió la PPK real, ni se probó conexión a la BD real de Arca. El propietario debe validar el guardado del perfil PPK v3 y la vista previa de Complementos.
+- Revisión documental: DEPLOYMENT_DEBIAN y TASK_BOARD actualizados; `git diff --check`: PASS después de la entrada final. Pruebas locales: NO EJECUTADAS; validación de pruebas hecha por Actions.
+- Riesgo pendiente: aceptar PPK v3 RSA únicamente; DSA/otros formatos permanecen rechazados.
+- Próximo paso: publicar los registros documentales por Git Bash y solicitar prueba funcional del propietario en Portal.
+- UI/UX: no aplica; solo se mantuvo el texto accesible existente y su selector E2E.
+- Estado: EN_REVISION.

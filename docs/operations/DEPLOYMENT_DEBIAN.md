@@ -235,7 +235,13 @@ La función de perfiles que requieren cifrado permanece deshabilitada hasta que 
 
 ## 13. Dependencia opcional del conector SSH PPK v3
 
-El código local PS-023 usa el conversor oficial `/usr/bin/puttygen` para PPK v3 RSA. El paquete `putty-tools` 0.83-3 ya está instalado en `zammad-glouu-prd`; `/usr/bin/puttygen --version` responde como `admin` y como `portal-soporte`. La conversión no escribe llaves al disco: lee la entrada y passphrases por pipes anónimos y entrega OpenSSH por stdout. El despliegue del código sigue pendiente de CI y activación controlada; no ejecutar esta instrucción como parte de una publicación automática.
+PS-023 quedó activo en `zammad-glouu-prd` el 2026-12-07 desde el commit `edec5e5b23d8a126e5b68ed8fc22a112ac74996f`, tras CI run #109 exitoso. El release inmutable es `/opt/portal-soporte/releases/edec5e5b23d8a126e5b68ed8fc22a112ac74996f`; su build Linux usó Node 24.22.3, pnpm 12.21.0 y `API_INTERNAL_ORIGIN=http://127.0.0.1:18841`, el puerto privado real de la API. `putty-tools` 0.83-3 está instalado y `/usr/bin/puttygen --version` responde como `admin` y como `portal-soporte`.
+
+La conversión PPK v3 RSA no escribe llaves al disco: lee la entrada y passphrases por pipes anónimos, entrega OpenSSH por stdout, limita tamaño/parámetros/tiempo y valida la llave con `ssh2`. PPK v2 RSA, PEM/OpenSSH, contraseña SSH y `MYSQL_TCP` conservan sus rutas. DSA y otras variantes no se admiten. CI pasó 26/26 E2E y el fixture MySQL/SSH sintético; la llave real del propietario no se leyó ni usó.
+
+Las unidades API y Web apuntan al release mediante drop-ins propios, conservando el `EnvironmentFile` y el aislamiento de cada servicio. El respaldo previo de configuración está en `/var/backups/portal-soporte/ps023-edec5e5-pre-activation-20261208T041603Z`; los releases anteriores permanecen intactos. Rollback: restaurar el drop-in API desde `api-previous.conf`, retirar solo los drop-ins `zzzzzzzzzzzzzz-ps023-release.conf` añadidos en ambas unidades, ejecutar `systemctl daemon-reload` y reiniciar únicamente `portal-soporte-api.service` y `portal-soporte-web.service`.
+
+Smoke posterior: API CSRF, Web `/login` y proxy same-origin respondieron 200 en loopback usando el Host/Proto canónico; `https://portal.ebillia.dpdns.org/login` y `/api/v1/auth/csrf` también respondieron 200. API/Web siguen escuchando solo en loopback; Zammad permanece activo y los contadores `NRestarts` del Portal están en cero. Falta que el propietario confirme la prueba del perfil Arca con su PPK v3 y la vista previa de Complementos.
 
 ## 11. PS-005.3 — Verificación de custodia y rollback de runtime (2026-11-21)
 
