@@ -3719,3 +3719,10 @@ odocumentopago y verificación de lectura posterior quedaron corregidos; no repo
 - Validaciones: revisión estática del frontend, contrato y parser `ssh2`; estado UI visible. Pruebas de software: NO EJECUTADAS (no hubo cambio de código).
 - UI/UX: no aplica.
 - Estado: EN_CURSO; pendiente sustitución de llave compatible y autenticación SSH.
+### [2026-12-07T20:41:56-06:00] PS-023 - Codex - IDENTIFICAR EXPORTACIONES DE PUTTYGEN
+- El propietario compartió el PPK original y dos exportaciones de PuTTYgen, y autorizó usarlos para que el Portal acepte la llave.
+- Inspección local limitada a metadatos de formato/tamaño (sin imprimir ni copiar contenido): el original es PPK v3; `AC_openppk` tiene encabezado de llave privada PEM; `AC_openppkready` es llave pública RFC4716, no sirve para autenticación privada. El Portal acepta PEM/OpenSSH privado y PPK v2 RSA, por lo que `AC_openppk` es el archivo correcto para seleccionar; no seleccionar el archivo público ni el PPK v3.
+- No se subió ni transmitió ninguna llave y no se enviaron credenciales. No se verificó equivalencia criptográfica entre original y exportación; fingerprint público comparativo: NO EJECUTADO. No se cambió código o perfil; contraseña MySQL permanece en el perfil ya guardado salvo que se sustituya.
+- Próximo paso: propietario selecciona `AC_openppk` en el formulario «Sustituir credenciales», reingresa los campos que el formulario solicite y pulsa el botón. Después validar `SELECT 1`. Si la llave tiene passphrase, capturarla en su campo.
+- Pruebas/código: revisión de encabezados de formato únicamente; pruebas de software NO EJECUTADAS (sin cambios). UI/UX: no aplica.
+- Estado: EN_CURSO; pendiente selección/envío del propietario y prueba de conexión.
