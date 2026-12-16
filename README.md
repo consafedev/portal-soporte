@@ -110,7 +110,7 @@ Las pruebas deben usar fixtures y bases aisladas. Los scripts `:remote` usan la 
 
 ### Integración continua actual
 
-`.github/workflows/ci.yml` ejecuta verificaciones para pull requests y para pushes a `main` y ramas `codex/**`. Incluye formato, lint, pruebas unitarias, PostgreSQL aislado, CLI de migraciones, build, typecheck, E2E, escaneo de secretos, auditoría de dependencias y fixtures sintéticos MySQL/SSH.
+`.github/workflows/ci.yml` ejecuta verificaciones para pull requests y para pushes a `main`. Incluye formato, lint, pruebas unitarias, PostgreSQL aislado, CLI de migraciones, build, typecheck, E2E, escaneo de secretos, auditoría de dependencias y fixtures sintéticos MySQL/SSH.
 
 El workflow actual **no despliega a producción**. Fusionar un pull request solo actualiza el repositorio y ejecuta CI; la publicación productiva continúa mediante el procedimiento controlado descrito en [`DEPLOYMENT_DEBIAN.md`](docs/operations/DEPLOYMENT_DEBIAN.md). No se debe anunciar despliegue automático hasta que exista un flujo dedicado, con aislamiento de secretos, autorización de producción, control de migraciones, health checks y rollback comprobable.
 
